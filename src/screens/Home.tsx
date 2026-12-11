@@ -1,6 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useI18n } from '../i18n';
 import { colors, glow, radius } from '../theme';
 import { Soft } from '../ui';
 
@@ -55,30 +56,55 @@ export default function Home({
   onCards: () => void;
   onDev: () => void;
 }) {
+  const { t, lang, toggle } = useI18n();
+
   return (
     <View style={{ flex: 1, paddingHorizontal: 24 }}>
-      <View style={{ marginTop: 18 }}>
-        <Text style={styles.kicker}>FOR FRIENDS WHO TALK</Text>
-        <Text style={styles.brand}>Embraced</Text>
-        <Text style={styles.sub}>Two ways to get closer tonight.</Text>
+      <View style={styles.topRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.kicker}>{t('kicker')}</Text>
+          <Text style={styles.brand}>Embraced</Text>
+          <Text style={styles.sub}>{t('homeSub')}</Text>
+        </View>
+        <Soft onPress={toggle} press="select">
+          <View style={styles.langPill}>
+            <Text
+              style={[
+                styles.langText,
+                { color: lang === 'en' ? colors.text : colors.muted },
+              ]}
+            >
+              EN
+            </Text>
+            <View style={styles.langDivider} />
+            <Text
+              style={[
+                styles.langText,
+                { color: lang === 'fa' ? colors.text : colors.muted },
+              ]}
+            >
+              فا
+            </Text>
+          </View>
+        </Soft>
       </View>
 
       <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
         <ModeCard
-          label="SOCIAL DEDUCTION"
+          label={t('tagSocial')}
           title="Embraced"
-          description="One group. Hidden roles. Find who is not on your side."
-          meta="3 – 10 players · one phone"
+          description={t('mafiaDesc')}
+          meta={t('mafiaMeta')}
           colors={['rgba(255,92,138,0.30)', 'rgba(88,26,58,0.35)']}
           accent={colors.pink}
           icon={<Text style={{ fontSize: 22 }}>🌙</Text>}
           onPress={onMafia}
         />
         <ModeCard
-          label="TRUTH · SECRET · DARE"
-          title="Toss & Card"
-          description="Toss a card. Do what it says. No plan, no escape."
-          meta="Any group · always endless"
+          label={t('tagCards')}
+          title={t('cardsTitle')}
+          description={t('cardsDesc')}
+          meta={t('cardsMeta')}
           colors={['rgba(167,139,250,0.28)', 'rgba(40,28,80,0.35)']}
           accent={colors.violet}
           icon={<Text style={{ fontSize: 22 }}>🃏</Text>}
@@ -89,16 +115,22 @@ export default function Home({
       <Soft onPress={onDev} press="select">
         <View style={styles.devRow}>
           <View style={styles.devDot} />
-          <Text style={styles.devText}>Developer mode</Text>
+          <Text style={styles.devText}>{t('devMode')}</Text>
           <Text style={styles.devArrow}>→</Text>
         </View>
       </Soft>
-      <Text style={styles.footer}>Play safe. Keep it kind. Pass the phone.</Text>
+      <Text style={styles.footer}>{t('footer')}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    marginTop: 18,
+  },
   kicker: {
     color: colors.muted,
     fontSize: 11,
@@ -116,6 +148,28 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 15,
     marginTop: 6,
+  },
+  langPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 38,
+    paddingHorizontal: 14,
+    borderRadius: 19,
+    backgroundColor: colors.glassStrong,
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    marginTop: 4,
+  },
+  langText: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
+  langDivider: {
+    width: 1,
+    height: 14,
+    backgroundColor: 'rgba(255,255,255,0.16)',
   },
   cardWrap: {
     borderRadius: radius.xl,
@@ -158,6 +212,7 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '700',
     letterSpacing: 1.8,
+    flexShrink: 1,
   },
   cardTitle: {
     color: colors.text,
@@ -181,6 +236,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     fontWeight: '700',
     letterSpacing: 0.2,
+    flexShrink: 1,
   },
   arrow: {
     width: 34,

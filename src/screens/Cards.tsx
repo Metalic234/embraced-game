@@ -1,7 +1,8 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CARD_KINDS, kindColor, kindLabel } from '../data';
+import { CARD_KINDS, kindColor, kindNameKey } from '../data';
+import { digits, useI18n } from '../i18n';
 import { colors, glow, radius } from '../theme';
 import type { CardKind, GameCard } from '../types';
 import { Btn, Chip, FlipCard, haptic, Header } from '../ui';
@@ -9,6 +10,7 @@ import { Btn, Chip, FlipCard, haptic, Header } from '../ui';
 type Filter = 'all' | CardKind;
 
 export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () => void }) {
+  const { t, lang } = useI18n();
   const [filter, setFilter] = useState<Filter>('all');
   const [card, setCard] = useState<GameCard | null>(null);
   const [flipped, setFlipped] = useState(false);
@@ -49,29 +51,31 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
       <Header
-        title="Toss & Card"
+        title={t('cardsTitle')}
         onBack={onBack}
-        right={<Text style={{ color: colors.muted, fontSize: 12.5 }}>{tossed} tossed</Text>}
+        right={
+          <Text style={{ color: colors.muted, fontSize: 12.5 }}>{t('tossed', { n: tossed })}</Text>
+        }
       />
 
-      <Text style={styles.kicker}>NO PLAN, NO ESCAPE</Text>
-      <Text style={styles.title}>Draw your fate</Text>
+      <Text style={styles.kicker}>{t('cardsKicker')}</Text>
+      <Text style={styles.title}>{t('drawFate')}</Text>
 
       <View style={styles.filterRow}>
         <Chip
-          label="All"
+          label={t('allCards')}
           selected={filter === 'all'}
           color={colors.pink}
-          right={`${deck.length}`}
+          right={digits(lang, deck.length)}
           onPress={() => changeFilter('all')}
         />
         {CARD_KINDS.map((k) => (
           <Chip
             key={k.id}
-            label={k.label}
+            label={t(k.nameKey)}
             selected={filter === k.id}
             color={k.color}
-            right={`${deck.filter((c) => c.kind === k.id).length}`}
+            right={digits(lang, deck.filter((c) => c.kind === k.id).length)}
             onPress={() => changeFilter(k.id)}
           />
         ))}
@@ -91,10 +95,8 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
               <View style={styles.faceCenter}>
                 <Text style={styles.cardMark}>E</Text>
                 <View style={styles.dash} />
-                <Text style={styles.faceLabel}>TAP TOSS TO DRAW A CARD</Text>
-                <Text style={styles.faceHint}>
-                  {pool.length} cards in this deck. Truth, secret or dare.
-                </Text>
+                <Text style={styles.faceLabel}>{t('tapToss')}</Text>
+                <Text style={styles.faceHint}>{t('deckHint', { n: pool.length })}</Text>
               </View>
             </LinearGradient>
           }
@@ -113,7 +115,7 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
               <View style={[styles.badge, { borderColor: accent }]}>
                 <View style={[styles.badgeDot, { backgroundColor: accent }]} />
                 <Text style={[styles.badgeText, { color: accent }]}>
-                  {card ? kindLabel(card.kind).toUpperCase() : ''}
+                  {card ? t(kindNameKey(card.kind)).toUpperCase() : ''}
                 </Text>
               </View>
               <ScrollView
@@ -124,7 +126,7 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
                 <Text style={styles.cardText}>{card?.text ?? ''}</Text>
               </ScrollView>
               <Text style={styles.cardFooter}>
-                {card?.custom ? 'Your custom card' : 'Embraced deck'}
+                {card?.custom ? t('yourCustom') : t('deckName')}
               </Text>
             </View>
           }
@@ -132,7 +134,7 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
       </View>
 
       <Btn
-        label={tossed === 0 ? 'Toss a card' : 'Toss again'}
+        label={tossed === 0 ? t('tossCard') : t('tossAgain')}
         onPress={toss}
         disabled={pool.length === 0}
         style={{ marginBottom: 8 }}
@@ -142,7 +144,7 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
         {CARD_KINDS.map((k) => (
           <View key={k.id} style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: k.color }]} />
-            <Text style={styles.legendText}>{k.hint}</Text>
+            <Text style={styles.legendText}>{t(k.hintKey)}</Text>
           </View>
         ))}
       </View>

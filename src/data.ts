@@ -1,16 +1,17 @@
+import type { Key } from './i18n';
 import type { CardKind, GameCard, Player } from './types';
 
-export const CARD_KINDS: { id: CardKind; label: string; color: string; hint: string }[] = [
-  { id: 'truth', label: 'Truth', color: '#A78BFA', hint: 'Answer out loud' },
-  { id: 'secret', label: 'Secret', color: '#7FE7C4', hint: 'Show or confess' },
-  { id: 'dare', label: 'Dare', color: '#FFC46B', hint: 'Do it now' },
+export const CARD_KINDS: { id: CardKind; color: string; nameKey: Key; hintKey: Key }[] = [
+  { id: 'truth', color: '#A78BFA', nameKey: 'kindTruth', hintKey: 'hintTruth' },
+  { id: 'secret', color: '#7FE7C4', nameKey: 'kindSecret', hintKey: 'hintSecret' },
+  { id: 'dare', color: '#FFC46B', nameKey: 'kindDare', hintKey: 'hintDare' },
 ];
 
 export const kindColor = (kind: CardKind) =>
   CARD_KINDS.find((k) => k.id === kind)?.color ?? '#A78BFA';
 
-export const kindLabel = (kind: CardKind) =>
-  CARD_KINDS.find((k) => k.id === kind)?.label ?? 'Card';
+export const kindNameKey = (kind: CardKind): Key =>
+  CARD_KINDS.find((k) => k.id === kind)?.nameKey ?? 'kindTruth';
 
 const seed: Omit<GameCard, 'id'>[] = [
   { kind: 'truth', text: 'What is the last lie you told someone in this room?' },
@@ -60,27 +61,25 @@ export const DEFAULT_CARDS: GameCard[] = seed.map((card, i) => ({
 
 export type RoleId = 'mafia' | 'doctor' | 'detective' | 'villager';
 
-export const ROLES: Record<RoleId, { name: string; blurb: string; color: string }> = {
-  mafia: {
-    name: 'Embraced',
-    blurb: 'Each night you take one player out. Stay hidden. Do not get caught.',
-    color: '#FF5C8A',
-  },
-  doctor: {
-    name: 'Healer',
-    blurb: 'You can save one player each night. Say the name out loud when the host asks.',
-    color: '#7FE7C4',
-  },
-  detective: {
-    name: 'Watcher',
-    blurb: 'You can check one player each night. The host tells you if they are Embraced.',
-    color: '#A78BFA',
-  },
-  villager: {
-    name: 'Villager',
-    blurb: 'You have no power. Talk, listen and vote out the Embraced players.',
-    color: '#FFC46B',
-  },
+export const ROLE_COLORS: Record<RoleId, string> = {
+  mafia: '#FF5C8A',
+  doctor: '#7FE7C4',
+  detective: '#A78BFA',
+  villager: '#FFC46B',
+};
+
+export const ROLE_NAME: Record<RoleId, Key> = {
+  mafia: 'role_mafia',
+  doctor: 'role_doctor',
+  detective: 'role_detective',
+  villager: 'role_villager',
+};
+
+export const ROLE_BLURB: Record<RoleId, Key> = {
+  mafia: 'blurb_mafia',
+  doctor: 'blurb_doctor',
+  detective: 'blurb_detective',
+  villager: 'blurb_villager',
 };
 
 export const MAX_PLAYERS = 10;
@@ -105,11 +104,12 @@ export function rolePlan(count: number): RoleId[] {
   return plan;
 }
 
-export function roleSummary(count: number) {
+export function roleSummary(count: number, t: (key: Key) => string) {
   const plan = rolePlan(count);
   const tally: Record<string, number> = {};
   plan.forEach((r) => {
-    tally[ROLES[r].name] = (tally[ROLES[r].name] ?? 0) + 1;
+    const name = t(ROLE_NAME[r]);
+    tally[name] = (tally[name] ?? 0) + 1;
   });
   return Object.entries(tally)
     .map(([name, n]) => `${n} ${name}`)
@@ -134,4 +134,12 @@ export type Dealt = { player: Player; role: RoleId };
 export function dealRoles(players: Player[]): Dealt[] {
   const roles = shuffle(rolePlan(players.length));
   return players.map((player, i) => ({ player, role: roles[i] }));
+}
+
+export function winnerOf(alive: { role: RoleId }[]): 'villagers' | 'mafia' | null {
+  const mafiaAlive = alive.filter((p) => p.role === 'mafia').length;
+  const others = alive.length - mafiaAlive;
+  if (mafiaAlive === 0 && alive.length > 0) return 'villagers';
+  if (mafiaAlive > 0 && mafiaAlive >= others) return 'mafia';
+  return null;
 }

@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { CARD_KINDS } from '../data';
+import { useI18n } from '../i18n';
 import { colors, glow, radius } from '../theme';
 import type { CardKind, GameCard } from '../types';
 import { Btn, Chip, Glass, Header, Soft } from '../ui';
@@ -26,6 +27,7 @@ export default function Dev({
   resetCards: () => void;
   onBack: () => void;
 }) {
+  const { t } = useI18n();
   const [kind, setKind] = useState<CardKind>('truth');
   const [text, setText] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -44,24 +46,22 @@ export default function Dev({
     >
       <View style={{ flex: 1, paddingHorizontal: 22 }}>
         <Header
-          title="Developer mode"
+          title={t('devMode')}
           onBack={onBack}
-          right={<Text style={{ color: colors.mint, fontSize: 12, fontWeight: '700' }}>DEV</Text>}
+          right={<Text style={{ color: colors.mint, fontSize: 12, fontWeight: '700' }}>{t('dev')}</Text>}
         />
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 }}>
-          <Text style={styles.kicker}>CARD LAB</Text>
-          <Text style={styles.title}>Write your own cards</Text>
-          <Text style={styles.sub}>
-            New cards go into the same deck. They stay on this device.
-          </Text>
+          <Text style={styles.kicker}>{t('devKicker')}</Text>
+          <Text style={styles.title}>{t('writeOwn')}</Text>
+          <Text style={styles.sub}>{t('devSub')}</Text>
 
-          <Text style={styles.label}>CARD TYPE</Text>
+          <Text style={styles.label}>{t('cardType')}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
             {CARD_KINDS.map((k) => (
               <Chip
                 key={k.id}
-                label={k.label}
+                label={t(k.nameKey)}
                 selected={kind === k.id}
                 color={k.color}
                 onPress={() => setKind(k.id)}
@@ -69,11 +69,11 @@ export default function Dev({
             ))}
           </View>
 
-          <Text style={styles.label}>CARD TEXT</Text>
+          <Text style={styles.label}>{t('cardTextLabel')}</Text>
           <TextInput
             value={text}
             onChangeText={setText}
-            placeholder="Say or do something brave…"
+            placeholder={t('cardPlaceholder')}
             placeholderTextColor="rgba(167,156,182,0.7)"
             style={styles.input}
             multiline
@@ -82,18 +82,16 @@ export default function Dev({
           />
           <Text style={styles.counter}>{text.length} / 160</Text>
 
-          <Btn label="Add card" onPress={save} disabled={!text.trim()} style={{ marginTop: 4 }} />
+          <Btn label={t('addCard')} onPress={save} disabled={!text.trim()} style={{ marginTop: 4 }} />
 
           <View style={styles.sectionRow}>
-            <Text style={styles.label}>YOUR CARDS</Text>
+            <Text style={styles.label}>{t('yourCards')}</Text>
             <Text style={styles.count}>{custom.length}</Text>
           </View>
 
           {custom.length === 0 ? (
             <Glass style={{ padding: 16 }}>
-              <Text style={styles.empty}>
-                Nothing here yet. Add your first card above and it shows up in Toss & Card.
-              </Text>
+              <Text style={styles.empty}>{t('devEmpty')}</Text>
             </Glass>
           ) : (
             <View style={{ gap: 8 }}>
@@ -130,7 +128,7 @@ export default function Dev({
               >
                 <View style={styles.resetRow}>
                   <Text style={{ color: confirm ? colors.danger : colors.muted, fontSize: 13 }}>
-                    {confirm ? 'Tap again to delete all custom cards' : 'Delete all custom cards'}
+                    {confirm ? t('deleteAllConfirm') : t('deleteAll')}
                   </Text>
                 </View>
               </Soft>

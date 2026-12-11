@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { I18nProvider } from './src/i18n';
 import { colors } from './src/theme';
 import { useDeck } from './src/useDeck';
 import Cards from './src/screens/Cards';
@@ -13,6 +14,14 @@ import Mafia from './src/screens/Mafia';
 type Route = 'home' | 'mafia' | 'cards' | 'dev';
 
 export default function App() {
+  return (
+    <I18nProvider>
+      <Shell />
+    </I18nProvider>
+  );
+}
+
+function Shell() {
   const [route, setRoute] = useState<Route>('home');
   const { deck, custom, addCard, removeCard, resetCards } = useDeck();
 

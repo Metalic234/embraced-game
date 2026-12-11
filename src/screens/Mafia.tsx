@@ -1,22 +1,82 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   dealRoles,
   MAX_PLAYERS,
   MIN_PLAYERS,
   newId,
-  ROLES,
+  ROLE_BLURB,
+  ROLE_COLORS,
+  ROLE_NAME,
   roleSummary,
+  winnerOf,
   type Dealt,
 } from '../data';
+import { digits, useI18n } from '../i18n';
 import { colors, glow, radius } from '../theme';
 import type { Player } from '../types';
 import { Btn, FlipCard, Glass, haptic, Header, Soft } from '../ui';
+import Multi from './Multi';
 
 type Phase = 'setup' | 'reveal' | 'table';
-type Out = { id: string; name: string; role: keyof typeof ROLES; night: number };
+type Out = { id: string; name: string; role: keyof typeof ROLE_COLORS; night: number };
 
 export default function Mafia({ onExit }: { onExit: () => void }) {
+  const [mode, setMode] = useState<'single' | 'multi' | null>(null);
+
+  if (mode === null) {
+    return <ModePick onPick={setMode} onExit={onExit} />;
+  }
+
+  if (mode === 'multi') {
+    return <Multi onExit={() => setMode(null)} />;
+  }
+
+  return <SingleGame onExit={onExit} onModes={() => setMode(null)} />;
+}
+
+function ModePick({
+  onPick,
+  onExit,
+}: {
+  onPick: (mode: 'single' | 'multi') => void;
+  onExit: () => void;
+}) {
+  const { t } = useI18n();
+
+  return (
+    <View style={{ flex: 1, paddingHorizontal: 22 }}>
+      <Header title={t('mafiaTitle')} onBack={onExit} />
+      <Text style={styles.kicker}>{t('tagSocial')}</Text>
+      <Text style={styles.title}>{t('modeTitle')}</Text>
+      <Text style={styles.sub}>{t('modeSub')}</Text>
+
+      <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
+        <Soft onPress={() => onPick('single')} press="medium">
+          <View style={[styles.modeCard, glow, { borderColor: 'rgba(255,92,138,0.35)' }]}>
+            <Text style={styles.modeBadge}>{t('modeSingleBadge')}</Text>
+            <Text style={styles.modeTitle}>📱 {t('modeSingle')}</Text>
+            <Text style={styles.modeText}>{t('modeSingleSub')}</Text>
+          </View>
+        </Soft>
+
+        <Soft onPress={() => onPick('multi')} press="medium">
+          <View style={[styles.modeCard, glow, { borderColor: 'rgba(167,139,250,0.4)' }]}>
+            <Text style={[styles.modeBadge, { color: colors.violet }]}>{t('modeMultiBadge')}</Text>
+            <Text style={styles.modeTitle}>📶 {t('modeMulti')}</Text>
+            <Text style={styles.modeText}>{t('modeMultiSub')}</Text>
+          </View>
+        </Soft>
+
+        {Platform.OS === 'web' ? (
+          <Text style={styles.webNote}>{t('webOnly')}</Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function SingleGame({ onExit, onModes }: { onExit: () => void; onModes: () => void }) {
   const [phase, setPhase] = useState<Phase>('setup');
   const [players, setPlayers] = useState<Player[]>([]);
   const [dealt, setDealt] = useState<Dealt[]>([]);
@@ -32,13 +92,7 @@ export default function Mafia({ onExit }: { onExit: () => void }) {
   };
 
   if (phase === 'reveal') {
-    return (
-      <Reveal
-        dealt={dealt}
-        onBack={backToSetup}
-        onDone={() => setPhase('table')}
-      />
-    );
+    return <Reveal dealt={dealt} onBack={backToSetup} onDone={() => setPhase('table')} />;
   }
 
   if (phase === 'table') {
@@ -56,7 +110,7 @@ export default function Mafia({ onExit }: { onExit: () => void }) {
     <Setup
       players={players}
       setPlayers={setPlayers}
-      onExit={onExit}
+      onExit={onModes}
       onStart={startGame}
     />
   );
@@ -73,11 +127,12 @@ function Setup({
   onExit: () => void;
   onStart: () => void;
 }) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
 
   const add = () => {
     if (players.length >= MAX_PLAYERS) return;
-    const clean = name.trim() || `Player ${players.length + 1}`;
+    const clean = name.trim() || `${players.length + 1}`;
     setPlayers([...players, { id: newId(), name: clean.slice(0, 14) }]);
     setName('');
   };
@@ -87,18 +142,16 @@ function Setup({
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
-      <Header title="Embraced" onBack={onExit} />
-      <Text style={styles.kicker}>SOCIAL DEDUCTION</Text>
-      <Text style={styles.title}>Who is playing?</Text>
-      <Text style={styles.sub}>
-        One phone. Add every player, then pass it around in secret.
-      </Text>
+      <Header title={t('mafiaTitle')} onBack={onExit} />
+      <Text style={styles.kicker}>{t('tagSocial')}</Text>
+      <Text style={styles.title}>{t('whoPlays')}</Text>
+      <Text style={styles.sub}>{t('setupSub')}</Text>
 
       <View style={styles.inputRow}>
         <TextInput
           value={name}
           onChangeText={setName}
-          placeholder="Player name"
+          placeholder={t('playerNamePlaceholder')}
           placeholderTextColor="rgba(167,156,182,0.7)"
           style={styles.input}
           maxLength={14}
@@ -119,11 +172,7 @@ function Setup({
         contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
         showsVerticalScrollIndicator={false}
       >
-        {players.length === 0 ? (
-          <Text style={styles.empty}>
-            No players yet. Tap + to add, or press + with an empty field.
-          </Text>
-        ) : null}
+        {players.length === 0 ? <Text style={styles.empty}>{t('noPlayers')}</Text> : null}
         {players.map((p, i) => (
           <View key={p.id} style={styles.playerRow}>
             <View style={styles.indexBadge}>
@@ -142,15 +191,15 @@ function Setup({
       <Glass style={{ padding: 16, marginBottom: 14 }}>
         <Text style={styles.planLabel}>
           {players.length < MIN_PLAYERS
-            ? `ADD ${MIN_PLAYERS - players.length} MORE TO START`
-            : `ROLES FOR ${players.length} PLAYERS`}
+            ? t('addMore', { n: MIN_PLAYERS - players.length })
+            : t('rolesFor', { n: players.length })}
         </Text>
         <Text style={styles.planText}>
-          {players.length >= MIN_PLAYERS ? roleSummary(players.length) : '3 players minimum'}
+          {players.length >= MIN_PLAYERS ? roleSummary(players.length, t) : t('minPlayers')}
         </Text>
       </Glass>
 
-      <Btn label="Deal roles" onPress={onStart} disabled={!ready} style={{ marginBottom: 8 }} />
+      <Btn label={t('dealRoles')} onPress={onStart} disabled={!ready} style={{ marginBottom: 8 }} />
     </View>
   );
 }
@@ -164,10 +213,12 @@ function Reveal({
   onBack: () => void;
   onDone: () => void;
 }) {
+  const { t, lang } = useI18n();
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
   const current = dealt[index];
-  const role = ROLES[current.role];
+  const roleColor = ROLE_COLORS[current.role];
+  const roleName = t(ROLE_NAME[current.role]);
   const last = index === dealt.length - 1;
 
   const next = () => {
@@ -186,20 +237,18 @@ function Reveal({
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
       <Header
-        title="Secret roles"
+        title={t('secretRoles')}
         onBack={onBack}
         right={
           <Text style={{ color: colors.muted, fontSize: 13 }}>
-            {index + 1} / {dealt.length}
+            {digits(lang, index + 1)} / {digits(lang, dealt.length)}
           </Text>
         }
       />
 
-      <Text style={styles.kicker}>PASS THE PHONE</Text>
+      <Text style={styles.kicker}>{t('passPhone')}</Text>
       <Text style={styles.title}>{current.player.name}</Text>
-      <Text style={styles.sub}>
-        {revealed ? 'Hide the screen before you pass it on.' : 'Only you should look at this screen.'}
-      </Text>
+      <Text style={styles.sub}>{revealed ? t('hideBefore') : t('onlyYou')}</Text>
 
       <View style={{ flex: 1, marginVertical: 18 }}>
         <FlipCard
@@ -210,8 +259,8 @@ function Reveal({
                 <View style={styles.ring}>
                   <Text style={{ fontSize: 30 }}>🌙</Text>
                 </View>
-                <Text style={styles.faceLabel}>TAP BELOW TO REVEAL</Text>
-                <Text style={styles.faceHint}>Your role stays on this screen until you hide it.</Text>
+                <Text style={styles.faceLabel}>{t('tapToReveal')}</Text>
+                <Text style={styles.faceHint}>{t('revealHint')}</Text>
               </View>
             </Glass>
           }
@@ -222,16 +271,16 @@ function Reveal({
                 {
                   backgroundColor: 'rgba(255,255,255,0.07)',
                   borderWidth: 1,
-                  borderColor: role.color,
+                  borderColor: roleColor,
                   ...glow,
-                  shadowColor: role.color,
+                  shadowColor: roleColor,
                 },
               ]}
             >
               <View style={styles.faceCenter}>
-                <Text style={[styles.roleTag, { color: role.color }]}>YOUR ROLE</Text>
-                <Text style={styles.roleName}>{role.name}</Text>
-                <Text style={styles.roleBlurb}>{role.blurb}</Text>
+                <Text style={[styles.roleTag, { color: roleColor }]}>{t('yourRoleTag')}</Text>
+                <Text style={styles.roleName}>{roleName}</Text>
+                <Text style={styles.roleBlurb}>{t(ROLE_BLURB[current.role])}</Text>
               </View>
             </View>
           }
@@ -239,7 +288,7 @@ function Reveal({
       </View>
 
       <Btn
-        label={revealed ? (last ? 'Start the game' : 'Hide and pass') : 'Reveal my role'}
+        label={revealed ? (last ? t('startBtn') : t('hidePass')) : t('revealBtn')}
         onPress={next}
         style={{ marginBottom: 8 }}
       />
@@ -258,18 +307,14 @@ function Table({
   onExit: () => void;
   onRestart: () => void;
 }) {
+  const { t } = useI18n();
   const [out, setOut] = useState<Out[]>([]);
   const [peek, setPeek] = useState(false);
 
   const alive = dealt.filter((d) => !out.some((o) => o.id === d.player.id));
-  const mafiaAlive = alive.filter((d) => d.role === 'mafia');
-  const othersAlive = alive.length - mafiaAlive.length;
-  const winner =
-    mafiaAlive.length === 0
-      ? 'Villagers win'
-      : mafiaAlive.length >= othersAlive
-        ? 'Embraced win'
-        : null;
+  const winner = winnerOf(alive.map((d) => ({ role: d.role })));
+  const winnerLabel =
+    winner === 'villagers' ? t('villagersWin') : winner === 'mafia' ? t('impostersWin') : null;
 
   const eliminate = (d: Dealt) => {
     if (winner) return;
@@ -285,30 +330,32 @@ function Table({
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
       <Header
-        title={`Night ${out.length + 1}`}
+        title={t('nightTitle', { n: out.length + 1 })}
         onBack={onBack}
         right={
           <Soft onPress={() => setPeek(!peek)} press="select">
             <View style={[styles.peekBtn, peek && { borderColor: colors.pink }]}>
-              <Text style={{ color: peek ? colors.pink : colors.muted, fontSize: 11.5, fontWeight: '700' }}>
-                PEEK
+              <Text
+                style={{
+                  color: peek ? colors.pink : colors.muted,
+                  fontSize: 11.5,
+                  fontWeight: '700',
+                }}
+              >
+                {t('peek')}
               </Text>
             </View>
           </Soft>
         }
       />
 
-      <Text style={styles.kicker}>THE TABLE</Text>
-      <Text style={styles.title}>
-        {alive.length} still in
-      </Text>
-      <Text style={styles.sub}>
-        {winner ? 'The game is over.' : 'Tap the player the group votes out.'}
-      </Text>
+      <Text style={styles.kicker}>{t('tableKicker')}</Text>
+      <Text style={styles.title}>{t('stillIn', { n: alive.length })}</Text>
+      <Text style={styles.sub}>{winner ? t('gameOverSub') : t('voteHint')}</Text>
 
       {peek ? (
         <Glass style={{ padding: 14, marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Text style={styles.peekLabel}>EMBRACED:</Text>
+          <Text style={styles.peekLabel}>{t('impostersLabel')}</Text>
           {dealt
             .filter((d) => d.role === 'mafia')
             .map((d) => (
@@ -346,7 +393,7 @@ function Table({
                     {d.player.name}
                   </Text>
                   <Text style={styles.aliveRole}>
-                    {gone || peek ? ROLES[d.role].name : 'Unknown'}
+                    {gone || peek ? t(ROLE_NAME[d.role]) : t('unknown')}
                   </Text>
                 </View>
               </Soft>
@@ -356,35 +403,45 @@ function Table({
 
         {out.length > 0 ? (
           <View style={{ marginTop: 12, gap: 6 }}>
-            <Text style={styles.logLabel}>THE STORY SO FAR</Text>
+            <Text style={styles.logLabel}>{t('storySoFar')}</Text>
             {out.map((o) => (
               <Text key={`${o.id}-${o.night}`} style={styles.logLine}>
-                Night {o.night} · {o.name} was {ROLES[o.role].name}
+                {t('nightLog', {
+                  n: o.night,
+                  name: o.name,
+                  role: t(ROLE_NAME[o.role]),
+                })}
               </Text>
             ))}
           </View>
         ) : null}
       </ScrollView>
 
-      {winner ? (
+      {winnerLabel ? (
         <Glass strong style={{ padding: 18, marginBottom: 12, borderColor: colors.pink }}>
-          <Text style={[styles.roleTag, { color: colors.pink }]}>GAME OVER</Text>
-          <Text style={styles.winText}>{winner}</Text>
-          <Text style={[styles.logLine, { marginTop: 4 }]}>Keep your roles secret next round.</Text>
+          <Text style={[styles.roleTag, { color: colors.pink }]}>{t('gameOverTag')}</Text>
+          <Text style={styles.winText}>{winnerLabel}</Text>
+          <Text style={[styles.logLine, { marginTop: 4 }]}>{t('keepSecret')}</Text>
         </Glass>
       ) : null}
 
       <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
-        <Btn label="Undo" variant="soft" onPress={undo} disabled={out.length === 0} style={{ flex: 1 }} />
         <Btn
-          label={winner ? 'New game' : 'Players'}
-          variant={winner ? 'primary' : 'soft'}
-          onPress={winner ? onRestart : onBack}
+          label={t('undo')}
+          variant="soft"
+          onPress={undo}
+          disabled={out.length === 0}
+          style={{ flex: 1 }}
+        />
+        <Btn
+          label={winnerLabel ? t('newGame') : t('playersBtn')}
+          variant={winnerLabel ? 'primary' : 'soft'}
+          onPress={winnerLabel ? onRestart : onBack}
           style={{ flex: 1 }}
         />
       </View>
       <Soft onPress={onExit} press="select">
-        <Text style={styles.quit}>Leave the game</Text>
+        <Text style={styles.quit}>{t('leaveGame')}</Text>
       </Soft>
     </View>
   );
@@ -410,6 +467,35 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     marginTop: 6,
+  },
+  modeCard: {
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    backgroundColor: colors.glass,
+    padding: 22,
+    gap: 6,
+  },
+  modeBadge: {
+    color: colors.pink,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.6,
+  },
+  modeTitle: {
+    color: colors.text,
+    fontSize: 23,
+    fontWeight: '800',
+    marginTop: 4,
+  },
+  modeText: {
+    color: 'rgba(246,241,250,0.72)',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  webNote: {
+    color: colors.amber,
+    fontSize: 12.5,
+    textAlign: 'center',
   },
   inputRow: {
     flexDirection: 'row',
@@ -523,6 +609,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 2,
+    textAlign: 'center',
   },
   faceHint: {
     color: 'rgba(167,156,182,0.8)',
