@@ -38,9 +38,16 @@ if (!repo) {
   process.exit(1);
 }
 
-console.log(`\n> Build the APK for ${repo}. This takes a few minutes.\n`);
+let apkUrl = process.env.APK_URL || '';
+let shortId = String(process.env.APK_BUILD_ID || Date.now()).slice(0, 7);
 
-const build = spawnSync(
+if (apkUrl) {
+  console.log(`\n> Use the finished APK. Skip the build.\n`);
+} else {
+  console.log(`\n> Build the APK for ${repo}. This takes a few minutes.\n`);
+}
+
+const build = apkUrl ? { status: 0, stdout: '', stderr: '' } : spawnSync(
   'npx',
   [
     '--yes',
@@ -63,25 +70,26 @@ if (build.status !== 0) {
   process.exit(build.status ?? 1);
 }
 
-const raw = build.stdout ?? '';
-const start = raw.indexOf('[');
-let info = null;
-try {
-  const parsed = JSON.parse(start >= 0 ? raw.slice(start) : raw);
-  info = Array.isArray(parsed) ? parsed[0] : parsed;
-} catch {
-  console.error(raw);
-  console.error('Could not read the build result.');
-  process.exit(1);
-}
-
-const apkUrl = info?.artifacts?.buildUrl || info?.artifacts?.applicationArchiveUrl;
 if (!apkUrl) {
-  console.error('The build finished but there is no APK link. Is android.buildType "apk"?');
-  process.exit(1);
-}
+  const raw = build.stdout ?? '';
+  const start = raw.indexOf('[');
+  let info = null;
+  try {
+    const parsed = JSON.parse(start >= 0 ? raw.slice(start) : raw);
+    info = Array.isArray(parsed) ? parsed[0] : parsed;
+  } catch {
+    console.error(raw);
+    console.error('Could not read the build result.');
+    process.exit(1);
+  }
 
-const shortId = String(info.id ?? Date.now()).slice(0, 7);
+  apkUrl = info?.artifacts?.buildUrl || info?.artifacts?.applicationArchiveUrl;
+  shortId = String(info?.id ?? Date.now()).slice(0, 7);
+  if (!apkUrl) {
+    console.error('The build finished but there is no APK link. Is android.buildType "apk"?');
+    process.exit(1);
+  }
+}
 const tag = `v${version}-b${shortId}`;
 console.log(`\n> Download the APK.\n`);
 const fileRes = await fetch(apkUrl);
