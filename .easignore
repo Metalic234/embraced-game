@@ -1,0 +1,19 @@
+# Used by EAS Build when git is not available (EAS_NO_VCS=1).
+# It replaces .gitignore for the upload, so it must list everything to skip.
+node_modules/
+.expo/
+dist/
+web-build/
+.git/
+shots/
+.env*.local
+/android
+/ios
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.log
+*.tsbuildinfo
+.DS_Store
