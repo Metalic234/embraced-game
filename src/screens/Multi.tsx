@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { ROLE_BLURB, ROLE_COLORS, ROLE_NAME, type RoleId } from '../data';
+import { ROLE_BLURB, ROLE_COLORS, ROLE_NAME, roleHealth, type RoleId } from '../data';
 import { useI18n } from '../i18n';
 import {
   LanClient,
@@ -90,6 +90,7 @@ function RoleBadge({ role }: { role: RoleId }) {
 
 function HostRoom({ onExit, onBack }: { onExit: () => void; onBack: () => void }) {
   const { t } = useI18n();
+  // Host screen shows every role, because the host is the teller.
   const [snap, setSnap] = useState<HostSnapshot | null>(null);
   const hostRef = useRef<LanHost | null>(null);
 
@@ -177,6 +178,11 @@ function HostRoom({ onExit, onBack }: { onExit: () => void; onBack: () => void }
                   </Text>
                   {p.role ? <RoleBadge role={p.role} /> : null}
                 </View>
+                {p.role && roleHealth(p.role) > 1 ? (
+                  <Text style={styles.health}>
+                    ❤ {p.health ?? roleHealth(p.role)}
+                  </Text>
+                ) : null}
                 {snap?.phase === 'lobby' ? (
                   <Text style={[styles.tag, { color: p.ready ? colors.mint : colors.muted }]}>
                     {p.ready ? t('readyTag') : t('notReadyTag')}
@@ -338,6 +344,11 @@ function JoinRoom({ onExit, onBack }: { onExit: () => void; onBack: () => void }
                 {t('yourRole')}
               </Text>
               <Text style={styles.roleName}>{t(ROLE_NAME[view.you.role])}</Text>
+              {roleHealth(view.you.role) > 1 ? (
+                <Text style={[styles.health, { marginBottom: 6 }]}>
+                  ❤ {t('health', { n: view.you.health ?? roleHealth(view.you.role) })}
+                </Text>
+              ) : null}
               <Text style={styles.body}>{t(ROLE_BLURB[view.you.role])}</Text>
               {!view.you.alive ? (
                 <Text style={[styles.warn, { marginTop: 8 }]}>{t('youAreOut')}</Text>
@@ -603,6 +614,11 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '800',
     letterSpacing: 1.2,
+  },
+  health: {
+    color: colors.amber,
+    fontSize: 12.5,
+    fontWeight: '800',
   },
   roleName: {
     color: colors.text,

@@ -22,7 +22,7 @@ const STRINGS = {
     en: 'One group. Hidden roles. Find who is not on your side.',
     fa: 'یک جمع. نقش‌های پنهان. بفهم چه کسی با تو نیست.',
   },
-  mafiaMeta: { en: '3 – 10 players · one phone or Multilocal', fa: '۳ تا ۱۰ بازیکن · یک گوشی یا چند گوشی' },
+  mafiaMeta: { en: '3 – 15 players · one phone or Multilocal', fa: '۳ تا ۱۵ بازیکن · یک گوشی یا چند گوشی' },
   tagCards: { en: 'TRUTH · SECRET · DARE', fa: 'حقیقت · راز · جرئت' },
   cardsTitle: { en: 'Toss & Card', fa: 'قرعه و کارت' },
   cardsDesc: {
@@ -39,6 +39,7 @@ const STRINGS = {
   role_doctor: { en: 'Healer', fa: 'طبیب' },
   role_detective: { en: 'Watcher', fa: 'دیده‌بان' },
   role_villager: { en: 'Villager', fa: 'روستایی' },
+  role_diehard: { en: 'Die Hard', fa: 'جان سخت' },
   blurb_mafia: {
     en: 'Each night you take one player out. Stay hidden. Do not get caught.',
     fa: 'هر شب یک بازیکن را حذف می‌کنی. پنهان بمان و لو نرو.',
@@ -55,6 +56,43 @@ const STRINGS = {
     en: 'You have no power. Talk, listen and vote out the Imposters.',
     fa: 'قدرت خاصی نداری. حرف بزن، گوش کن و مافیاها را بیرون بینداز.',
   },
+  blurb_diehard: {
+    en: 'You have 2 health. The first hit takes one health, not your life. You can see the role of every player who is out.',
+    fa: 'دو جان داری. ضربه اول یک جان می‌گیرد، نه زندگی‌ات را. نقش هر بازیکنی که بیرون رفته را می‌بینی.',
+  },
+  health: { en: '{n} health', fa: '{n} جان' },
+  healthLeft: { en: '{n} health left', fa: '{n} جان مانده' },
+  noEffect: {
+    en: 'Nothing happens. This player is still in.',
+    fa: 'هیچ اتفاقی نیفتاد. این بازیکن هنوز در بازی است.',
+  },
+  healthShort: { en: 'HEALTH', fa: 'جان' },
+  tellerBtn: { en: 'Teller', fa: 'راوی' },
+  tellerTitle: { en: 'Teller view', fa: 'صفحه راوی' },
+  tellerSub: {
+    en: 'Only the teller should look at this screen. Every role is here.',
+    fa: 'فقط راوی باید این صفحه را ببیند. همه نقش‌ها اینجاست.',
+  },
+  hideScreen: { en: 'Hide the screen', fa: 'پنهان کردن صفحه' },
+  allRoles: { en: 'EVERY ROLE', fa: 'همه نقش‌ها' },
+  outTag: { en: 'OUT', fa: 'بیرون' },
+  countLabel: { en: 'HOW MANY PLAYERS?', fa: 'چند بازیکن؟' },
+  countRange: {
+    en: 'From 3 to 15 players. One teller holds the phone.',
+    fa: 'از ۳ تا ۱۵ بازیکن. راوی گوشی را در دست دارد.',
+  },
+  startNames: { en: 'Start name pass', fa: 'شروع نوشتن نام‌ها' },
+  namePassKicker: { en: 'PASS THE PHONE', fa: 'گوشی را پاس بده' },
+  namePassTitle: { en: 'Write your name', fa: 'نامت را بنویس' },
+  namePassSub: {
+    en: 'Each player writes their own name, then passes the phone.',
+    fa: 'هر بازیکن نام خودش را می‌نویسد و گوشی را پاس می‌دهد.',
+  },
+  playerOf: { en: 'PLAYER {n} OF {total}', fa: 'بازیکن {n} از {total}' },
+  nextPlayer: { en: 'Next player', fa: 'بازیکن بعد' },
+  nameRequired: { en: 'Type a name to continue.', fa: 'برای ادامه یک نام بنویس.' },
+  backBtn: { en: 'Back', fa: 'بازگشت' },
+  namesReady: { en: 'All names are in.', fa: 'همه نام‌ها نوشته شد.' },
 
   // Mafia mode choice
   mafiaTitle: { en: 'Embraced', fa: 'امبریسد' },
@@ -214,6 +252,23 @@ const STRINGS = {
 
   // Cards
   cardsKicker: { en: 'NO PLAN, NO ESCAPE', fa: 'بی برنامه، بی فرار' },
+  pickDeck: { en: 'Choose your deck', fa: 'دسته‌ات را انتخاب کن' },
+  pickDeckSub: {
+    en: 'Same cards game. Two different moods.',
+    fa: 'همان بازی کارت. دو حال‌وهوای متفاوت.',
+  },
+  deckFamily: { en: 'Family', fa: 'خانوادگی' },
+  deckFamilySub: {
+    en: 'Safe for family and mixed groups.',
+    fa: 'مناسب خانواده و جمع‌های مختلف.',
+  },
+  deckFriends: { en: 'Friends', fa: 'دوستانه' },
+  deckFriendsSub: {
+    en: 'A little rude and harder. Friends only.',
+    fa: 'کمی بی‌ادبانه و سخت‌تر. فقط برای دوستان.',
+  },
+  changeDeck: { en: 'Change deck', fa: 'تغییر دسته' },
+  cardsInDeck: { en: '{n} cards', fa: '{n} کارت' },
   drawFate: { en: 'Draw your fate', fa: 'قرعه‌ات را بکش' },
   allCards: { en: 'All', fa: 'همه' },
   kindTruth: { en: 'Truth', fa: 'حقیقت' },

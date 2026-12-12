@@ -13,6 +13,7 @@ export type ViewPlayer = {
   ready: boolean;
   alive: boolean;
   role?: RoleId;
+  health?: number;
 };
 
 export type LogEntry = { night: number; name: string; role: RoleId };
@@ -22,7 +23,7 @@ export type View = {
   app: string;
   phase: Phase;
   game: string;
-  you: { id: string; name: string; role: RoleId | null; alive: boolean } | null;
+  you: { id: string; name: string; role: RoleId | null; alive: boolean; health?: number } | null;
   players: ViewPlayer[];
   mates: string[];
   night: number;

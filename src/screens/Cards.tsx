@@ -1,21 +1,24 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CARD_KINDS, kindColor, kindNameKey } from '../data';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CARD_KINDS, cardText, deckFor, kindColor, kindNameKey, shuffle } from '../data';
 import { digits, useI18n } from '../i18n';
 import { colors, glow, radius } from '../theme';
-import type { CardKind, GameCard } from '../types';
-import { Btn, Chip, FlipCard, haptic, Header } from '../ui';
+import type { CardKind, CardMode, GameCard } from '../types';
+import { Btn, Chip, FlipCard, haptic, Glass, Header, Soft } from '../ui';
 
 type Filter = 'all' | CardKind;
 
 export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () => void }) {
   const { t, lang } = useI18n();
+  const [mode, setMode] = useState<CardMode | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
   const [card, setCard] = useState<GameCard | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [tossed, setTossed] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The bag holds the cards left in this deck. A card cannot come twice until the bag is empty.
+  const bag = useRef<string[]>([]);
 
   useEffect(() => {
     return () => {
@@ -23,13 +26,25 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
     };
   }, []);
 
-  const pool = filter === 'all' ? deck : deck.filter((c) => c.kind === filter);
+  const modeDeck = mode ? deckFor(deck, mode) : [];
+  const pool = filter === 'all' ? modeDeck : modeDeck.filter((c) => c.kind === filter);
+
+  const refill = (list: GameCard[], avoidId: string | null) => {
+    const ids = shuffle(list.map((c) => c.id));
+    if (ids.length > 1 && avoidId && ids[0] === avoidId) {
+      [ids[0], ids[1]] = [ids[1], ids[0]];
+    }
+    bag.current = ids;
+  };
 
   const toss = () => {
     if (pool.length === 0) return;
     haptic('medium');
-    const options = pool.length > 1 && card ? pool.filter((c) => c.id !== card.id) : pool;
-    const pick = options[Math.floor(Math.random() * options.length)];
+    const valid = new Set(pool.map((c) => c.id));
+    bag.current = bag.current.filter((id) => valid.has(id));
+    if (bag.current.length === 0) refill(pool, card?.id ?? null);
+    const id = bag.current.pop();
+    const pick = pool.find((c) => c.id === id) ?? pool[0];
     setFlipped(false);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
@@ -42,19 +57,74 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
   const changeFilter = (next: Filter) => {
     setFilter(next);
     setFlipped(false);
+    bag.current = [];
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCard(null), 240);
   };
 
+  const pickMode = (next: CardMode) => {
+    haptic('medium');
+    setMode(next);
+    setFilter('all');
+    setCard(null);
+    setFlipped(false);
+    setTossed(0);
+    bag.current = [];
+  };
+
+  if (!mode) {
+    return (
+      <View style={{ flex: 1, paddingHorizontal: 22 }}>
+        <Header title={t('cardsTitle')} onBack={onBack} />
+        <Text style={styles.kicker}>{t('cardsKicker')}</Text>
+        <Text style={styles.title}>{t('pickDeck')}</Text>
+        <Text style={styles.sub}>{t('pickDeckSub')}</Text>
+
+        <View style={{ flex: 1, justifyContent: 'center', gap: 14 }}>
+          <Soft onPress={() => pickMode('family')} press="medium">
+            <View style={[styles.deckCard, glow, { borderColor: 'rgba(127,231,196,0.4)' }]}>
+              <Text style={[styles.deckBadge, { color: colors.mint }]}>
+                🏡 {t('cardsInDeck', { n: deckFor(deck, 'family').length })}
+              </Text>
+              <Text style={styles.deckTitle}>{t('deckFamily')}</Text>
+              <Text style={styles.deckText}>{t('deckFamilySub')}</Text>
+            </View>
+          </Soft>
+
+          <Soft onPress={() => pickMode('friends')} press="medium">
+            <View style={[styles.deckCard, glow, { borderColor: 'rgba(255,92,138,0.42)' }]}>
+              <Text style={[styles.deckBadge, { color: colors.pink }]}>
+                🔥 {t('cardsInDeck', { n: deckFor(deck, 'friends').length })}
+              </Text>
+              <Text style={styles.deckTitle}>{t('deckFriends')}</Text>
+              <Text style={styles.deckText}>{t('deckFriendsSub')}</Text>
+            </View>
+          </Soft>
+        </View>
+
+        <Text style={styles.legendText}>
+          {t('yourCustom')} · {digits(lang, deck.filter((c) => c.custom).length)}
+        </Text>
+      </View>
+    );
+  }
+
   const accent = card ? kindColor(card.kind) : colors.violet;
+  const deckName = mode === 'family' ? t('deckFamily') : t('deckFriends');
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
       <Header
-        title={t('cardsTitle')}
+        title={mode === 'family' ? t('deckFamily') : t('deckFriends')}
         onBack={onBack}
         right={
-          <Text style={{ color: colors.muted, fontSize: 12.5 }}>{t('tossed', { n: tossed })}</Text>
+          <Soft onPress={() => setMode(null)} press="select">
+            <View style={styles.switchBtn}>
+              <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>
+                {t('changeDeck')}
+              </Text>
+            </View>
+          </Soft>
         }
       />
 
@@ -66,7 +136,7 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
           label={t('allCards')}
           selected={filter === 'all'}
           color={colors.pink}
-          right={digits(lang, deck.length)}
+          right={digits(lang, modeDeck.length)}
           onPress={() => changeFilter('all')}
         />
         {CARD_KINDS.map((k) => (
@@ -75,7 +145,7 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
             label={t(k.nameKey)}
             selected={filter === k.id}
             color={k.color}
-            right={digits(lang, deck.filter((c) => c.kind === k.id).length)}
+            right={digits(lang, modeDeck.filter((c) => c.kind === k.id).length)}
             onPress={() => changeFilter(k.id)}
           />
         ))}
@@ -123,10 +193,12 @@ export default function Cards({ deck, onBack }: { deck: GameCard[]; onBack: () =
                 contentContainerStyle={{ paddingVertical: 18 }}
                 showsVerticalScrollIndicator={false}
               >
-                <Text style={styles.cardText}>{card?.text ?? ''}</Text>
+                <Text style={styles.cardText}>
+                  {card ? digits(lang, cardText(card, lang)) : ''}
+                </Text>
               </ScrollView>
               <Text style={styles.cardFooter}>
-                {card?.custom ? t('yourCustom') : t('deckName')}
+                {card?.custom ? t('yourCustom') : deckName}
               </Text>
             </View>
           }
@@ -172,6 +244,44 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: -0.8,
     marginTop: 4,
+  },
+  sub: {
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 6,
+  },
+  deckCard: {
+    borderRadius: radius.xl,
+    borderWidth: 1,
+    backgroundColor: colors.glass,
+    padding: 22,
+    gap: 6,
+  },
+  deckBadge: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 1.4,
+  },
+  deckTitle: {
+    color: colors.text,
+    fontSize: 25,
+    fontWeight: '800',
+    marginTop: 2,
+  },
+  deckText: {
+    color: 'rgba(246,241,250,0.72)',
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  switchBtn: {
+    paddingHorizontal: 12,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   face: {
     flex: 1,

@@ -1,5 +1,5 @@
 import * as Network from 'expo-network';
-import { newId, rolePlan, shuffle, winnerOf, type RoleId } from '../data';
+import { newId, roleHealth, rolePlan, shuffle, winnerOf, type RoleId } from '../data';
 import {
   APP_ID,
   TCP_PORT,
@@ -24,6 +24,7 @@ type Peer = {
   role: RoleId | null;
   socket: any;
   buffer: string;
+  health: number;
 };
 
 export type HostPlayer = {
@@ -32,6 +33,7 @@ export type HostPlayer = {
   ready: boolean;
   alive: boolean;
   role: RoleId | null;
+  health: number;
 };
 
 export type HostSnapshot = {
@@ -75,6 +77,7 @@ export class LanHost {
         ready: p.ready,
         alive: p.alive,
         role: p.role,
+        health: p.health,
       }));
     const allReady = players.length > 0 && players.every((p) => p.ready);
     return {
@@ -165,6 +168,7 @@ export class LanHost {
       role: null,
       socket,
       buffer: '',
+      health: 1,
     };
     this.peers.set(peer.id, peer);
 
@@ -210,6 +214,7 @@ export class LanHost {
         p.id === peer.id || !p.alive || this.phase === 'over'
           ? p.role ?? undefined
           : undefined,
+      health: p.id === peer.id || this.phase === 'over' ? p.health : undefined,
     }));
     const mates =
       peer.role === 'mafia'
@@ -220,7 +225,7 @@ export class LanHost {
       app: APP_ID,
       phase: this.phase,
       game: this.game,
-      you: { id: peer.id, name: peer.name, role: peer.role, alive: peer.alive },
+      you: { id: peer.id, name: peer.name, role: peer.role, alive: peer.alive, health: peer.health },
       players,
       mates,
       night: this.night,
@@ -249,6 +254,7 @@ export class LanHost {
     peers.forEach((p, i) => {
       p.role = roles[i];
       p.alive = true;
+      p.health = roleHealth(roles[i]);
     });
     this.phase = 'playing';
     this.night = 1;
@@ -261,6 +267,12 @@ export class LanHost {
     if (this.phase !== 'playing') return;
     const peer = this.peers.get(id);
     if (!peer || !peer.name || !peer.alive || !peer.role) return;
+    // Die Hard has 2 health. The first hit only takes one health.
+    if (peer.health > 1) {
+      peer.health -= 1;
+      this.broadcast();
+      return;
+    }
     peer.alive = false;
     this.log = [...this.log, { night: this.night, name: peer.name, role: peer.role }];
     const alive = [...this.peers.values()]
@@ -277,7 +289,10 @@ export class LanHost {
     const last = this.log[this.log.length - 1];
     this.log = this.log.slice(0, -1);
     const peer = [...this.peers.values()].find((p) => p.name === last.name && !p.alive);
-    if (peer) peer.alive = true;
+    if (peer) {
+      peer.alive = true;
+      peer.health = peer.role ? roleHealth(peer.role) : 1;
+    }
     this.winner = null;
     this.phase = 'playing';
     this.night = this.log.length + 1;
@@ -289,6 +304,7 @@ export class LanHost {
       peer.alive = true;
       peer.ready = false;
       peer.role = null;
+      peer.health = 1;
     }
     this.phase = 'lobby';
     this.night = 1;

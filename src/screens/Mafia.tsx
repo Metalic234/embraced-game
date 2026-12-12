@@ -1,16 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   dealRoles,
   MAX_PLAYERS,
   MIN_PLAYERS,
   newId,
+  roleHealth,
   ROLE_BLURB,
   ROLE_COLORS,
   ROLE_NAME,
   roleSummary,
   winnerOf,
   type Dealt,
+  type RoleId,
 } from '../data';
 import { digits, useI18n } from '../i18n';
 import { colors, glow, radius } from '../theme';
@@ -18,8 +20,8 @@ import type { Player } from '../types';
 import { Btn, FlipCard, Glass, haptic, Header, Soft } from '../ui';
 import Multi from './Multi';
 
-type Phase = 'setup' | 'reveal' | 'table';
-type Out = { id: string; name: string; role: keyof typeof ROLE_COLORS; night: number };
+type Phase = 'setup' | 'names' | 'reveal' | 'table';
+type Event = { id: string; name: string; role: RoleId; night: number; kind: 'hit' | 'out' };
 
 export default function Mafia({ onExit }: { onExit: () => void }) {
   const [mode, setMode] = useState<'single' | 'multi' | null>(null);
@@ -68,9 +70,7 @@ function ModePick({
           </View>
         </Soft>
 
-        {Platform.OS === 'web' ? (
-          <Text style={styles.webNote}>{t('webOnly')}</Text>
-        ) : null}
+        {Platform.OS === 'web' ? <Text style={styles.webNote}>{t('webOnly')}</Text> : null}
       </View>
     </View>
   );
@@ -78,11 +78,18 @@ function ModePick({
 
 function SingleGame({ onExit, onModes }: { onExit: () => void; onModes: () => void }) {
   const [phase, setPhase] = useState<Phase>('setup');
+  const [count, setCount] = useState(5);
   const [players, setPlayers] = useState<Player[]>([]);
   const [dealt, setDealt] = useState<Dealt[]>([]);
 
-  const startGame = () => {
-    setDealt(dealRoles(players));
+  const startNames = () => {
+    setPlayers([]);
+    setPhase('names');
+  };
+
+  const dealFor = (list: Player[]) => {
+    setPlayers(list);
+    setDealt(dealRoles(list));
     setPhase('reveal');
   };
 
@@ -90,6 +97,10 @@ function SingleGame({ onExit, onModes }: { onExit: () => void; onModes: () => vo
     setDealt([]);
     setPhase('setup');
   };
+
+  if (phase === 'names') {
+    return <NamePass count={count} onBack={() => setPhase('setup')} onDone={dealFor} />;
+  }
 
   if (phase === 'reveal') {
     return <Reveal dealt={dealt} onBack={backToSetup} onDone={() => setPhase('table')} />;
@@ -101,105 +112,160 @@ function SingleGame({ onExit, onModes }: { onExit: () => void; onModes: () => vo
         dealt={dealt}
         onBack={() => setPhase('setup')}
         onExit={onExit}
-        onRestart={backToSetup}
+        onNewGame={backToSetup}
       />
     );
   }
 
   return (
-    <Setup
-      players={players}
-      setPlayers={setPlayers}
-      onExit={onModes}
-      onStart={startGame}
-    />
+    <Setup count={count} setCount={setCount} onExit={onModes} onStart={startNames} />
   );
 }
 
 function Setup({
-  players,
-  setPlayers,
+  count,
+  setCount,
   onExit,
   onStart,
 }: {
-  players: Player[];
-  setPlayers: (next: Player[]) => void;
+  count: number;
+  setCount: (n: number) => void;
   onExit: () => void;
   onStart: () => void;
 }) {
-  const { t } = useI18n();
-  const [name, setName] = useState('');
-
-  const add = () => {
-    if (players.length >= MAX_PLAYERS) return;
-    const clean = name.trim() || `${players.length + 1}`;
-    setPlayers([...players, { id: newId(), name: clean.slice(0, 14) }]);
-    setName('');
+  const { t, lang } = useI18n();
+  const bump = (delta: number) => {
+    const next = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, count + delta));
+    if (next !== count) haptic('select');
+    setCount(next);
   };
-
-  const remove = (id: string) => setPlayers(players.filter((p) => p.id !== id));
-  const ready = players.length >= MIN_PLAYERS;
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
       <Header title={t('mafiaTitle')} onBack={onExit} />
       <Text style={styles.kicker}>{t('tagSocial')}</Text>
       <Text style={styles.title}>{t('whoPlays')}</Text>
-      <Text style={styles.sub}>{t('setupSub')}</Text>
+      <Text style={styles.sub}>{t('countRange')}</Text>
 
-      <View style={styles.inputRow}>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder={t('playerNamePlaceholder')}
-          placeholderTextColor="rgba(167,156,182,0.7)"
-          style={styles.input}
-          maxLength={14}
-          returnKeyType="done"
-          onSubmitEditing={add}
-        />
-        <Soft onPress={add} press="medium">
-          <View style={styles.addBtn}>
-            <Text style={{ color: '#2B0713', fontSize: 22, fontWeight: '700', marginTop: -2 }}>
-              +
-            </Text>
-          </View>
-        </Soft>
-      </View>
-
-      <ScrollView
-        style={{ flex: 1, marginTop: 16 }}
-        contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
-        showsVerticalScrollIndicator={false}
-      >
-        {players.length === 0 ? <Text style={styles.empty}>{t('noPlayers')}</Text> : null}
-        {players.map((p, i) => (
-          <View key={p.id} style={styles.playerRow}>
-            <View style={styles.indexBadge}>
-              <Text style={styles.indexText}>{i + 1}</Text>
+      <Glass style={{ padding: 18, marginTop: 18 }}>
+        <Text style={styles.planLabel}>{t('countLabel')}</Text>
+        <View style={styles.counterRow}>
+          <Soft onPress={() => bump(-1)} press="medium" disabled={count <= MIN_PLAYERS}>
+            <View style={[styles.stepBtn, count <= MIN_PLAYERS && { opacity: 0.35 }]}>
+              <Text style={styles.stepText}>−</Text>
             </View>
-            <Text style={styles.playerName}>{p.name}</Text>
-            <Soft onPress={() => remove(p.id)} press="select">
-              <View style={styles.removeBtn}>
-                <Text style={{ color: colors.muted, fontSize: 16 }}>×</Text>
-              </View>
-            </Soft>
-          </View>
-        ))}
-      </ScrollView>
-
-      <Glass style={{ padding: 16, marginBottom: 14 }}>
-        <Text style={styles.planLabel}>
-          {players.length < MIN_PLAYERS
-            ? t('addMore', { n: MIN_PLAYERS - players.length })
-            : t('rolesFor', { n: players.length })}
-        </Text>
-        <Text style={styles.planText}>
-          {players.length >= MIN_PLAYERS ? roleSummary(players.length, t) : t('minPlayers')}
-        </Text>
+          </Soft>
+          <Text style={styles.countText}>{digits(lang, count)}</Text>
+          <Soft onPress={() => bump(1)} press="medium" disabled={count >= MAX_PLAYERS}>
+            <View style={[styles.stepBtn, count >= MAX_PLAYERS && { opacity: 0.35 }]}>
+              <Text style={styles.stepText}>+</Text>
+            </View>
+          </Soft>
+        </View>
       </Glass>
 
-      <Btn label={t('dealRoles')} onPress={onStart} disabled={!ready} style={{ marginBottom: 8 }} />
+      <Glass style={{ padding: 16, marginTop: 12 }}>
+        <Text style={styles.planLabel}>{t('rolesFor', { n: count })}</Text>
+        <Text style={styles.planText}>{digits(lang, roleSummary(count, t))}</Text>
+      </Glass>
+
+      <View style={{ flex: 1 }} />
+
+      <Btn label={t('startNames')} onPress={onStart} style={{ marginBottom: 18 }} />
+    </View>
+  );
+}
+
+function NamePass({
+  count,
+  onBack,
+  onDone,
+}: {
+  count: number;
+  onBack: () => void;
+  onDone: (players: Player[]) => void;
+}) {
+  const { t, lang } = useI18n();
+  const [index, setIndex] = useState(0);
+  const [list, setList] = useState<Player[]>([]);
+  const [text, setText] = useState('');
+  const [warn, setWarn] = useState(false);
+  const last = index === count - 1;
+
+  const next = () => {
+    const clean = text.trim().slice(0, 14);
+    if (!clean) {
+      setWarn(true);
+      return;
+    }
+    const player = { id: newId(), name: clean };
+    const updated = [...list, player];
+    setWarn(false);
+    if (last) {
+      onDone(updated);
+      return;
+    }
+    setList(updated);
+    setIndex(index + 1);
+    setText('');
+    haptic('select');
+  };
+
+  const back = () => {
+    if (index === 0) {
+      onBack();
+      return;
+    }
+    setList(list.slice(0, -1));
+    setIndex(index - 1);
+    setText('');
+    setWarn(false);
+  };
+
+  return (
+    <View style={{ flex: 1, paddingHorizontal: 22 }}>
+      <Header title={t('secretRoles')} onBack={back} />
+      <Text style={styles.kicker}>{t('namePassKicker')}</Text>
+      <Text style={styles.title}>{t('namePassTitle')}</Text>
+      <Text style={styles.sub}>{t('namePassSub')}</Text>
+
+      <Text style={[styles.planLabel, { marginTop: 18 }]}>
+        {t('playerOf', { n: index + 1, total: count })}
+      </Text>
+
+      <TextInput
+        value={text}
+        onChangeText={(value) => {
+          setText(value);
+          setWarn(false);
+        }}
+        placeholder={t('playerNamePlaceholder')}
+        placeholderTextColor="rgba(167,156,182,0.7)"
+        style={styles.input}
+        maxLength={14}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={next}
+      />
+      {warn ? <Text style={styles.warn}>{t('nameRequired')}</Text> : null}
+
+      <View style={{ flex: 1 }} />
+
+      {list.length > 0 ? (
+        <Glass style={{ padding: 14, marginBottom: 12 }}>
+          <Text style={styles.planLabel}>
+            {t('playersLabel')} · {digits(lang, list.length)}
+          </Text>
+          <Text style={styles.planText}>{list.map((p) => p.name).join(' · ')}</Text>
+        </Glass>
+      ) : null}
+
+      <Btn
+        label={last ? t('dealRoles') : t('nextPlayer')}
+        onPress={next}
+        disabled={!text.trim()}
+        style={{ marginBottom: 8 }}
+      />
     </View>
   );
 }
@@ -220,6 +286,7 @@ function Reveal({
   const roleColor = ROLE_COLORS[current.role];
   const roleName = t(ROLE_NAME[current.role]);
   const last = index === dealt.length - 1;
+  const health = roleHealth(current.role);
 
   const next = () => {
     if (!revealed) {
@@ -280,6 +347,13 @@ function Reveal({
               <View style={styles.faceCenter}>
                 <Text style={[styles.roleTag, { color: roleColor }]}>{t('yourRoleTag')}</Text>
                 <Text style={styles.roleName}>{roleName}</Text>
+                {health > 1 ? (
+                  <View style={[styles.heartPill, { borderColor: roleColor }]}>
+                    <Text style={[styles.heartText, { color: roleColor }]}>
+                      ❤ {t('health', { n: health })}
+                    </Text>
+                  </View>
+                ) : null}
                 <Text style={styles.roleBlurb}>{t(ROLE_BLURB[current.role])}</Text>
               </View>
             </View>
@@ -300,49 +374,113 @@ function Table({
   dealt,
   onBack,
   onExit,
-  onRestart,
+  onNewGame,
 }: {
   dealt: Dealt[];
   onBack: () => void;
   onExit: () => void;
-  onRestart: () => void;
+  onNewGame: () => void;
 }) {
-  const { t } = useI18n();
-  const [out, setOut] = useState<Out[]>([]);
-  const [peek, setPeek] = useState(false);
+  const { t, lang } = useI18n();
+  const [events, setEvents] = useState<Event[]>([]);
+  const [showTeller, setShowTeller] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
 
-  const alive = dealt.filter((d) => !out.some((o) => o.id === d.player.id));
+  useEffect(() => {
+    if (!flash) return;
+    const id = setTimeout(() => setFlash(null), 4000);
+    return () => clearTimeout(id);
+  }, [flash]);
+
+  const hitsOn = (id: string) => events.filter((e) => e.id === id).length;
+  const healthOf = (d: Dealt) => Math.max(0, roleHealth(d.role) - hitsOn(d.player.id));
+  const out = events.filter((e) => e.kind === 'out');
+  const alive = dealt.filter((d) => healthOf(d) > 0);
   const winner = winnerOf(alive.map((d) => ({ role: d.role })));
   const winnerLabel =
     winner === 'villagers' ? t('villagersWin') : winner === 'mafia' ? t('impostersWin') : null;
+  const night = out.length + 1;
 
   const eliminate = (d: Dealt) => {
     if (winner) return;
     haptic('medium');
-    setOut([
-      ...out,
-      { id: d.player.id, name: d.player.name, role: d.role, night: out.length + 1 },
-    ]);
+    const left = healthOf(d) - 1;
+    if (left > 0) {
+      setEvents([...events, { id: d.player.id, name: d.player.name, role: d.role, night, kind: 'hit' }]);
+      setFlash(t('noEffect'));
+      return;
+    }
+    setEvents([...events, { id: d.player.id, name: d.player.name, role: d.role, night, kind: 'out' }]);
+    setFlash(null);
   };
 
-  const undo = () => setOut(out.slice(0, -1));
+  const undo = () => {
+    setFlash(null);
+    setEvents(events.slice(0, -1));
+  };
+
+  if (showTeller) {
+    return (
+      <View style={{ flex: 1, paddingHorizontal: 22 }}>
+        <Header title={t('tellerTitle')} onBack={() => setShowTeller(false)} />
+        <Text style={styles.kicker}>{t('tellerBtn').toUpperCase()}</Text>
+        <Text style={styles.title}>{t('allRoles')}</Text>
+        <Text style={styles.sub}>{t('tellerSub')}</Text>
+
+        <ScrollView
+          style={{ flex: 1, marginTop: 16 }}
+          contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {dealt.map((d, i) => {
+            const health = healthOf(d);
+            const isOut = health <= 0;
+            return (
+              <View key={d.player.id} style={[styles.playerRow, isOut && { opacity: 0.55 }]}>
+                <View style={styles.indexBadge}>
+                  <Text style={styles.indexText}>{digits(lang, i + 1)}</Text>
+                </View>
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Text
+                    style={[styles.playerName, isOut && { textDecorationLine: 'line-through' }]}
+                  >
+                    {d.player.name}
+                  </Text>
+                  <Text style={[styles.roleSmall, { color: ROLE_COLORS[d.role] }]}>
+                    {t(ROLE_NAME[d.role])}
+                  </Text>
+                </View>
+                {roleHealth(d.role) > 1 ? (
+                  <Text style={styles.heartSmall}>
+                    ❤{' '}
+                    {digits(lang, health)}
+                    {' / '}
+                    {digits(lang, roleHealth(d.role))}
+                  </Text>
+                ) : null}
+                {isOut ? (
+                  <Text style={[styles.tag, { color: colors.muted }]}>{t('outTag')}</Text>
+                ) : null}
+              </View>
+            );
+          })}
+        </ScrollView>
+
+        <Btn label={t('hideScreen')} onPress={() => setShowTeller(false)} style={{ marginBottom: 8 }} />
+      </View>
+    );
+  }
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
       <Header
-        title={t('nightTitle', { n: out.length + 1 })}
+        title={t('nightTitle', { n: night })}
         onBack={onBack}
         right={
-          <Soft onPress={() => setPeek(!peek)} press="select">
-            <View style={[styles.peekBtn, peek && { borderColor: colors.pink }]}>
-              <Text
-                style={{
-                  color: peek ? colors.pink : colors.muted,
-                  fontSize: 11.5,
-                  fontWeight: '700',
-                }}
-              >
-                {t('peek')}
+          <Soft onPress={() => setShowTeller(true)} press="select">
+            <View style={styles.peekBtn}>
+              <Text style={{ color: colors.pink, fontSize: 11.5, fontWeight: '700' }}>
+                {t('tellerBtn')}
               </Text>
             </View>
           </Soft>
@@ -353,16 +491,9 @@ function Table({
       <Text style={styles.title}>{t('stillIn', { n: alive.length })}</Text>
       <Text style={styles.sub}>{winner ? t('gameOverSub') : t('voteHint')}</Text>
 
-      {peek ? (
-        <Glass style={{ padding: 14, marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Text style={styles.peekLabel}>{t('impostersLabel')}</Text>
-          {dealt
-            .filter((d) => d.role === 'mafia')
-            .map((d) => (
-              <Text key={d.player.id} style={{ color: colors.pink, fontSize: 13, fontWeight: '700' }}>
-                {d.player.name}
-              </Text>
-            ))}
+      {flash ? (
+        <Glass style={{ padding: 12, marginTop: 12, borderColor: 'rgba(143,216,255,0.45)' }}>
+          <Text style={styles.flashText}>{flash}</Text>
         </Glass>
       ) : null}
 
@@ -373,8 +504,8 @@ function Table({
       >
         <View style={styles.grid}>
           {dealt.map((d) => {
-            const gone = out.some((o) => o.id === d.player.id);
-            const mine = d.role === 'mafia';
+            const health = healthOf(d);
+            const gone = health <= 0;
             return (
               <Soft
                 key={d.player.id}
@@ -382,19 +513,18 @@ function Table({
                 disabled={gone || !!winner}
                 style={{ width: '48.5%' }}
               >
-                <View
-                  style={[
-                    styles.aliveCard,
-                    gone && { opacity: 0.42 },
-                    peek && mine && !gone && { borderColor: 'rgba(255,92,138,0.55)' },
-                  ]}
-                >
+                <View style={[styles.aliveCard, gone && { opacity: 0.42 }]}>
                   <Text style={[styles.aliveName, gone && { textDecorationLine: 'line-through' }]}>
                     {d.player.name}
                   </Text>
                   <Text style={styles.aliveRole}>
-                    {gone || peek ? t(ROLE_NAME[d.role]) : t('unknown')}
+                    {gone ? t(ROLE_NAME[d.role]) : t('unknown')}
                   </Text>
+                  {hitsOn(d.player.id) > 0 && !gone ? (
+                    <Text style={styles.hitText}>
+                      −{digits(lang, hitsOn(d.player.id))} ❤
+                    </Text>
+                  ) : null}
                 </View>
               </Soft>
             );
@@ -430,13 +560,13 @@ function Table({
           label={t('undo')}
           variant="soft"
           onPress={undo}
-          disabled={out.length === 0}
+          disabled={events.length === 0}
           style={{ flex: 1 }}
         />
         <Btn
           label={winnerLabel ? t('newGame') : t('playersBtn')}
           variant={winnerLabel ? 'primary' : 'soft'}
-          onPress={winnerLabel ? onRestart : onBack}
+          onPress={winnerLabel ? onNewGame : onBack}
           style={{ flex: 1 }}
         />
       </View>
@@ -497,14 +627,36 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     textAlign: 'center',
   },
-  inputRow: {
+  counterRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 18,
     alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 12,
+  },
+  stepBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.md,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
+    marginTop: -3,
+  },
+  countText: {
+    color: colors.text,
+    fontSize: 44,
+    fontWeight: '800',
+    letterSpacing: -1,
   },
   input: {
-    flex: 1,
+    flex: 0,
     height: 54,
     borderRadius: radius.md,
     backgroundColor: colors.glass,
@@ -512,76 +664,13 @@ const styles = StyleSheet.create({
     borderColor: colors.stroke,
     paddingHorizontal: 18,
     color: colors.text,
-    fontSize: 15.5,
-  },
-  addBtn: {
-    width: 54,
-    height: 54,
-    borderRadius: radius.md,
-    backgroundColor: colors.pink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: colors.pink,
-    shadowOpacity: 0.4,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 5,
-  },
-  empty: {
-    color: 'rgba(167,156,182,0.7)',
-    fontSize: 13.5,
-    lineHeight: 20,
-    marginTop: 6,
-  },
-  playerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.glass,
-    borderWidth: 1,
-    borderColor: colors.stroke,
-    borderRadius: radius.md,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  indexBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  indexText: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  playerName: {
-    flex: 1,
-    color: colors.text,
     fontSize: 16,
-    fontWeight: '600',
+    marginTop: 10,
   },
-  removeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  planLabel: {
-    color: colors.muted,
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 1.6,
-  },
-  planText: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '600',
-    marginTop: 6,
+  warn: {
+    color: colors.amber,
+    fontSize: 12.5,
+    marginTop: 8,
   },
   face: {
     flex: 1,
@@ -640,6 +729,20 @@ const styles = StyleSheet.create({
     marginTop: 14,
     maxWidth: 260,
   },
+  heartPill: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  heartText: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+  },
   peekBtn: {
     paddingHorizontal: 12,
     height: 32,
@@ -649,12 +752,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  peekLabel: {
+  planLabel: {
     color: colors.muted,
     fontSize: 10.5,
     fontWeight: '700',
     letterSpacing: 1.6,
-    alignSelf: 'center',
+  },
+  planText: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+    marginTop: 6,
   },
   grid: {
     flexDirection: 'row',
@@ -682,6 +790,56 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     letterSpacing: 0.4,
   },
+  hitText: {
+    color: colors.amber,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  playerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.glass,
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    borderRadius: radius.md,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+  },
+  indexBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  indexText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  playerName: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 15.5,
+    fontWeight: '600',
+  },
+  roleSmall: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+  },
+  heartSmall: {
+    color: colors.amber,
+    fontSize: 11.5,
+    fontWeight: '700',
+  },
+  tag: {
+    fontSize: 9.5,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
   logLabel: {
     color: colors.muted,
     fontSize: 10.5,
@@ -691,6 +849,11 @@ const styles = StyleSheet.create({
   logLine: {
     color: 'rgba(246,241,250,0.8)',
     fontSize: 13,
+  },
+  flashText: {
+    color: colors.text,
+    fontSize: 13.5,
+    lineHeight: 19,
   },
   winText: {
     color: colors.text,
