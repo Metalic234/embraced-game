@@ -25,6 +25,8 @@ type Peer = {
   socket: any;
   buffer: string;
   health: number;
+  // A test player added in developer mode. It has no real socket.
+  bot?: boolean;
 };
 
 export type HostPlayer = {
@@ -236,6 +238,7 @@ export class LanHost {
 
   private broadcast() {
     for (const peer of this.peers.values()) {
+      if (!peer.socket) continue;
       try {
         peer.socket.write(encode(this.viewFor(peer)));
       } catch {
@@ -243,6 +246,35 @@ export class LanHost {
       }
     }
     this.emit();
+  }
+
+  // Developer mode: put test players in the lobby, so one phone can run a full game.
+  addBot(name: string) {
+    if (this.phase !== 'lobby') return null;
+    const peer: Peer = {
+      id: newId('bot'),
+      name,
+      ready: true,
+      alive: true,
+      role: null,
+      socket: null,
+      buffer: '',
+      health: 1,
+      bot: true,
+    };
+    this.peers.set(peer.id, peer);
+    this.broadcast();
+    return peer.id;
+  }
+
+  addBots(count: number) {
+    for (let i = 0; i < count; i++) this.addBot(`P${i + 1}`);
+  }
+
+  // The screen one player sees on their own phone. Developer mode uses it to test the client.
+  viewForPlayer(id: string): View | null {
+    const peer = this.peers.get(id);
+    return peer ? this.viewFor(peer) : null;
   }
 
   startGame() {
@@ -302,7 +334,8 @@ export class LanHost {
   newRound() {
     for (const peer of this.peers.values()) {
       peer.alive = true;
-      peer.ready = false;
+      // Test players stay ready, so a new round can start at once.
+      peer.ready = !!peer.bot;
       peer.role = null;
       peer.health = 1;
     }

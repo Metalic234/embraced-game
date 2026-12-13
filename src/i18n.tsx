@@ -310,6 +310,25 @@ const STRINGS = {
     fa: 'برای حذف همه، دوباره بزن',
   },
   dev: { en: 'DEV', fa: 'سازنده' },
+
+  // Mafia developer mode
+  mafiaDev: { en: 'Test room', fa: 'اتاق آزمایش' },
+  mafiaDevShort: {
+    en: 'Host a game with 15 test players. No extra phones needed.',
+    fa: 'میزبانی یک بازی با ۱۵ بازیکن آزمایشی. بدون گوشی اضافه.',
+  },
+  mafiaDevBadge: { en: 'DEV', fa: 'سازنده' },
+  mafiaDevSub: {
+    en: '15 test players are ready. A real phone can also join with the address below.',
+    fa: '۱۵ بازیکن آزمایشی آماده‌اند. یک گوشی واقعی هم می‌تواند با آدرس زیر وصل شود.',
+  },
+  mafiaDevPlayers: { en: '{n} test players', fa: '{n} بازیکن آزمایشی' },
+  mafiaDevWatchHint: {
+    en: 'Tap a player to take them out. Tap the eye to see their phone.',
+    fa: 'برای حذف یک بازیکن روی آن بزن. برای دیدن گوشی‌اش روی چشم بزن.',
+  },
+  mafiaDevViewSub: { en: 'PLAYER PHONE', fa: 'گوشی بازیکن' },
+  mafiaDevBack: { en: 'Back to host', fa: 'بازگشت به میزبان' },
 } as const;
 
 export type Key = keyof typeof STRINGS;

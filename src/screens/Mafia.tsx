@@ -19,15 +19,20 @@ import { colors, glow, radius } from '../theme';
 import type { Player } from '../types';
 import { Btn, FlipCard, Glass, haptic, Header, Soft } from '../ui';
 import Multi from './Multi';
+import MafiaDev from './MafiaDev';
 
 type Phase = 'setup' | 'names' | 'reveal' | 'table';
 type Event = { id: string; name: string; role: RoleId; night: number; kind: 'hit' | 'out' };
 
 export default function Mafia({ onExit }: { onExit: () => void }) {
-  const [mode, setMode] = useState<'single' | 'multi' | null>(null);
+  const [mode, setMode] = useState<'single' | 'multi' | 'dev' | null>(null);
 
   if (mode === null) {
     return <ModePick onPick={setMode} onExit={onExit} />;
+  }
+
+  if (mode === 'dev') {
+    return <MafiaDev onExit={() => setMode(null)} />;
   }
 
   if (mode === 'multi') {
@@ -41,7 +46,7 @@ function ModePick({
   onPick,
   onExit,
 }: {
-  onPick: (mode: 'single' | 'multi') => void;
+  onPick: (mode: 'single' | 'multi' | 'dev') => void;
   onExit: () => void;
 }) {
   const { t } = useI18n();
@@ -71,6 +76,17 @@ function ModePick({
         </Soft>
 
         {Platform.OS === 'web' ? <Text style={styles.webNote}>{t('webOnly')}</Text> : null}
+
+        <Soft onPress={() => onPick('dev')} press="medium">
+          <View style={styles.devCard}>
+            <View style={styles.devDot} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.devTitle}>{t('mafiaDev')}</Text>
+              <Text style={styles.devText}>{t('mafiaDevShort')}</Text>
+            </View>
+            <Text style={styles.devBadge}>{t('dev')}</Text>
+          </View>
+        </Soft>
       </View>
     </View>
   );
@@ -648,6 +664,39 @@ const styles = StyleSheet.create({
     color: colors.amber,
     fontSize: 12.5,
     textAlign: 'center',
+  },
+  devCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.glass,
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  devDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.mint,
+  },
+  devTitle: {
+    color: colors.text,
+    fontSize: 14.5,
+    fontWeight: '700',
+  },
+  devText: {
+    color: 'rgba(167,156,182,0.85)',
+    fontSize: 12.5,
+    marginTop: 3,
+  },
+  devBadge: {
+    color: colors.mint,
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 1.2,
   },
   counterRow: {
     flexDirection: 'row',
