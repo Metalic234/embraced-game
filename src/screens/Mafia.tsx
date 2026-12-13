@@ -282,6 +282,9 @@ function Reveal({
   const { t, lang } = useI18n();
   const [index, setIndex] = useState(0);
   const [revealed, setRevealed] = useState(false);
+  // True while the card flips back. The next role must wait until the flip ends,
+  // or the player still holding the phone sees the next role.
+  const [passing, setPassing] = useState(false);
   const current = dealt[index];
   const roleColor = ROLE_COLORS[current.role];
   const roleName = t(ROLE_NAME[current.role]);
@@ -297,9 +300,26 @@ function Reveal({
       onDone();
       return;
     }
+    if (passing) return;
+    setPassing(true);
     setRevealed(false);
-    setIndex(index + 1);
   };
+
+  const onFlipEnd = () => {
+    if (!passing) return;
+    setIndex((i) => i + 1);
+    setPassing(false);
+  };
+
+  // If the flip animation does not report back, show the next role anyway.
+  useEffect(() => {
+    if (!passing) return;
+    const id = setTimeout(() => {
+      setIndex((i) => i + 1);
+      setPassing(false);
+    }, 700);
+    return () => clearTimeout(id);
+  }, [passing]);
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
@@ -320,6 +340,7 @@ function Reveal({
       <View style={{ flex: 1, marginVertical: 18 }}>
         <FlipCard
           revealed={revealed}
+          onFlipEnd={onFlipEnd}
           front={
             <Glass strong style={styles.face}>
               <View style={styles.faceCenter}>
@@ -362,8 +383,9 @@ function Reveal({
       </View>
 
       <Btn
-        label={revealed ? (last ? t('startBtn') : t('hidePass')) : t('revealBtn')}
+        label={revealed ? (last ? t('startBtn') : t('hidePass')) : passing ? t('passPhone') : t('revealBtn')}
         onPress={next}
+        disabled={passing}
         style={{ marginBottom: 8 }}
       />
     </View>

@@ -211,13 +211,17 @@ export function FlipCard({
   front,
   back,
   style,
+  onFlipEnd,
 }: {
   revealed: boolean;
   front: ReactNode;
   back: ReactNode;
   style?: StyleProp<ViewStyle>;
+  onFlipEnd?: () => void;
 }) {
   const anim = useRef(new Animated.Value(revealed ? 1 : 0)).current;
+  const onFlipEndRef = useRef(onFlipEnd);
+  onFlipEndRef.current = onFlipEnd;
 
   useEffect(() => {
     Animated.spring(anim, {
@@ -225,7 +229,9 @@ export function FlipCard({
       useNativeDriver: true,
       friction: 9,
       tension: 45,
-    }).start();
+    }).start(({ finished }) => {
+      if (finished) onFlipEndRef.current?.();
+    });
   }, [revealed, anim]);
 
   const frontRotate = anim.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '180deg'] });
