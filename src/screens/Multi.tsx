@@ -318,7 +318,11 @@ function JoinRoom({ onExit, onBack }: { onExit: () => void; onBack: () => void }
         ) : (
           <>
             <Text style={styles.kicker}>{t('tableKicker')}</Text>
-            <Text style={styles.title}>{t('nightTitle', { n: view.night })}</Text>
+            <Text style={styles.title}>
+              {view.time === 'day'
+                ? t('dayTitle', { n: view.night })
+                : t('nightTitle', { n: view.night })}
+            </Text>
             <Text style={styles.sub}>
               {view.phase === 'over' ? t('gameOverSub') : t('waitingHost')}
             </Text>

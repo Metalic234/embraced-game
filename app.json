@@ -2,7 +2,7 @@
   "expo": {
     "name": "Embraced",
     "slug": "embraced-game",
-    "version": "1.2.1",
+    "version": "1.2.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.embraced.game",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "backgroundColor": "#070510",
         "foregroundImage": "./assets/android-icon-foreground.png",

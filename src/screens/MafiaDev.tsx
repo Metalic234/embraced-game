@@ -8,10 +8,12 @@ import { colors, glow, radius } from '../theme';
 import { Btn, Glass, Header, Soft } from '../ui';
 
 // Developer mode for Mafia. One phone hosts a full 15 player game with test
-// players, and you can open any player's phone screen to check what they see.
+// players. The host moves night and day, takes players out, removes them, and
+// opens any player to read their role, ability and phone screen.
 export default function MafiaDev({ onExit }: { onExit: () => void }) {
   const { t, lang } = useI18n();
   const [snap, setSnap] = useState<HostSnapshot | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const [watching, setWatching] = useState<string | null>(null);
   const [view, setView] = useState<GameView | null>(null);
   const hostRef = useRef<LanHost | null>(null);
@@ -23,7 +25,16 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
     host.onChange = (next) => {
       setSnap({ ...next });
       const id = watchingRef.current;
-      if (id) setView(host.viewForPlayer(id));
+      if (!id) return;
+      const fresh = host.viewForPlayer(id);
+      if (fresh) {
+        setView(fresh);
+      } else {
+        // The watched player left the table.
+        watchingRef.current = null;
+        setWatching(null);
+        setView(null);
+      }
     };
     hostRef.current = host;
     host.start();
@@ -41,6 +52,12 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
     setView(id ? (hostRef.current?.viewForPlayer(id) ?? null) : null);
   };
 
+  const removePlayer = (id: string) => {
+    if (watchingRef.current === id) watch(null);
+    setDetail(null);
+    hostRef.current?.removePlayer(id);
+  };
+
   if (Platform.OS === 'web') {
     return (
       <View style={{ flex: 1, paddingHorizontal: 22 }}>
@@ -54,6 +71,7 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
     );
   }
 
+  // The screen on the watched player's phone.
   if (watching && view) {
     const me = view.you;
     return (
@@ -65,7 +83,11 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
         />
         <Text style={styles.kicker}>{t('mafiaDevViewSub')}</Text>
         <Text style={styles.title}>
-          {view.phase === 'lobby' ? t('lobby') : t('nightTitle', { n: view.night })}
+          {view.phase === 'lobby'
+            ? t('lobby')
+            : view.time === 'day'
+              ? t('dayTitle', { n: view.night })
+              : t('nightTitle', { n: view.night })}
         </Text>
 
         <ScrollView
@@ -138,11 +160,100 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
 
   const players = snap?.players ?? [];
   const inGame = snap?.phase === 'playing' || snap?.phase === 'over';
+  const time = snap?.time ?? 'night';
+  const chosen = detail ? players.find((p) => p.id === detail) ?? null : null;
 
-  const eliminate = (id: string, role: RoleId | null) => {
-    if (snap?.phase !== 'playing' || !role) return;
-    hostRef.current?.eliminate(id);
-  };
+  // Full detail for one player: role, ability, health, state and actions.
+  if (chosen) {
+    const role = chosen.role;
+    const roleColor = role ? ROLE_COLORS[role] : colors.muted;
+    const maxHealth = role ? roleHealth(role) : 1;
+    const mates =
+      role === 'mafia'
+        ? players.filter((p) => p.role === 'mafia' && p.id !== chosen.id).map((p) => p.name)
+        : [];
+    const canTakeOut = snap?.phase === 'playing' && chosen.alive && !!role;
+
+    return (
+      <View style={{ flex: 1, paddingHorizontal: 22 }}>
+        <Header
+          title={chosen.name}
+          onBack={() => setDetail(null)}
+          right={<Text style={styles.badge}>{t('mafiaDevBadge')}</Text>}
+        />
+        <Text style={styles.kicker}>{t('mafiaDevPlayer')}</Text>
+        <Text style={[styles.title, { color: roleColor }]}>
+          {role ? t(ROLE_NAME[role]) : t('noRoleYet')}
+        </Text>
+        <Text style={styles.sub}>
+          {chosen.alive ? t('inGameTag') : t('outTag')}
+          {maxHealth > 1 ? ` · ❤ ${digits(lang, chosen.health)} / ${digits(lang, maxHealth)}` : ''}
+        </Text>
+
+        <ScrollView
+          style={{ flex: 1, marginTop: 12 }}
+          contentContainerStyle={{ gap: 10, paddingBottom: 12 }}
+          showsVerticalScrollIndicator={false}
+        >
+          {role ? (
+            <Glass style={{ padding: 16, borderColor: roleColor }}>
+              <Text style={[styles.label, { color: roleColor }]}>{t('abilityLabel')}</Text>
+              <Text style={styles.body}>{t(ROLE_BLURB[role])}</Text>
+            </Glass>
+          ) : null}
+
+          {maxHealth > 1 ? (
+            <Glass style={{ padding: 16 }}>
+              <Text style={styles.label}>{t('healthLabel')}</Text>
+              <Text style={styles.playerName}>
+                ❤ {digits(lang, chosen.health)} / {digits(lang, maxHealth)}
+              </Text>
+            </Glass>
+          ) : null}
+
+          <Glass style={{ padding: 16 }}>
+            <Text style={styles.label}>{t('statusLabel')}</Text>
+            <Text style={styles.playerName}>
+              {chosen.alive ? t('inGameTag') : t('outTag')}
+            </Text>
+          </Glass>
+
+          {mates.length > 0 ? (
+            <Glass style={{ padding: 16 }}>
+              <Text style={styles.label}>{t('teammatesLabel')}</Text>
+              <Text style={styles.playerName}>{mates.join(' · ')}</Text>
+            </Glass>
+          ) : null}
+        </ScrollView>
+
+        <Btn
+          label={t('seePhone')}
+          onPress={() => {
+            setDetail(null);
+            watch(chosen.id);
+          }}
+          style={{ marginBottom: 8 }}
+        />
+        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
+          <Btn
+            label={t('knockOut')}
+            variant="soft"
+            onPress={() => hostRef.current?.eliminate(chosen.id)}
+            disabled={!canTakeOut}
+            style={{ flex: 1 }}
+          />
+          <Btn
+            label={t('removePlayer')}
+            variant="soft"
+            onPress={() => removePlayer(chosen.id)}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </View>
+    );
+  }
+
+  const addOne = () => hostRef.current?.addBot(`P${players.length + 1}`);
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 22 }}>
@@ -157,16 +268,37 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
 
       <Text style={styles.kicker}>{inGame ? t('tableKicker') : t('lobby')}</Text>
       <Text style={styles.title}>
-        {inGame ? t('nightTitle', { n: snap?.night ?? 1 }) : t('mafiaDevPlayers', { n: players.length })}
+        {inGame
+          ? time === 'day'
+            ? t('dayTitle', { n: snap?.night ?? 1 })
+            : t('nightTitle', { n: snap?.night ?? 1 })
+          : t('mafiaDevPlayers', { n: players.length })}
       </Text>
-      <Text style={styles.sub}>{inGame ? t('mafiaDevWatchHint') : t('mafiaDevSub')}</Text>
+      <Text style={styles.sub}>{inGame ? t('mafiaDevHostHint') : t('mafiaDevSub')}</Text>
 
       {!inGame ? (
         <Glass style={{ padding: 14, marginTop: 12 }}>
           <Text style={styles.label}>{t('gameAddress')}</Text>
           <Text style={styles.ipText}>{snap?.ip ? snap.ip : '…'}</Text>
         </Glass>
-      ) : null}
+      ) : (
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <Soft onPress={() => hostRef.current?.setTime('night')} press="select" style={{ flex: 1 }}>
+            <View style={[styles.seg, time === 'night' && styles.segOn]}>
+              <Text style={[styles.segText, time === 'night' && styles.segTextOn]}>
+                🌙 {t('hostNight')}
+              </Text>
+            </View>
+          </Soft>
+          <Soft onPress={() => hostRef.current?.setTime('day')} press="select" style={{ flex: 1 }}>
+            <View style={[styles.seg, time === 'day' && styles.segOn]}>
+              <Text style={[styles.segText, time === 'day' && styles.segTextOn]}>
+                ☀️ {t('hostDay')}
+              </Text>
+            </View>
+          </Soft>
+        </View>
+      )}
 
       <ScrollView
         style={{ flex: 1, marginTop: 12 }}
@@ -177,12 +309,7 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
           const gone = !p.alive;
           return (
             <View key={p.id} style={[styles.row, gone && { opacity: 0.5 }]}>
-              <Soft
-                onPress={() => eliminate(p.id, p.role)}
-                disabled={snap?.phase !== 'playing' || gone || !p.role}
-                press="select"
-                style={{ flex: 1 }}
-              >
+              <Soft onPress={() => setDetail(p.id)} press="select" style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
                   <View style={styles.index}>
                     <Text style={styles.indexText}>{digits(lang, i + 1)}</Text>
@@ -207,6 +334,11 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
                   <Text style={{ fontSize: 15 }}>👁</Text>
                 </View>
               </Soft>
+              <Soft onPress={() => removePlayer(p.id)} press="select">
+                <View style={styles.eye}>
+                  <Text style={{ fontSize: 15, color: colors.pink }}>✕</Text>
+                </View>
+              </Soft>
             </View>
           );
         })}
@@ -222,27 +354,46 @@ export default function MafiaDev({ onExit }: { onExit: () => void }) {
       ) : null}
 
       {!inGame ? (
-        <Btn
-          label={t('startBtn')}
-          onPress={() => hostRef.current?.startGame()}
-          disabled={!snap?.canStart}
-          style={{ marginBottom: 8 }}
-        />
-      ) : (
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
           <Btn
-            label={t('undo')}
+            label={t('addTestPlayer')}
             variant="soft"
-            onPress={() => hostRef.current?.undo()}
-            disabled={!snap || snap.log.length === 0}
+            onPress={addOne}
+            disabled={players.length >= MAX_PLAYERS}
             style={{ flex: 1 }}
           />
           <Btn
-            label={t('newGame')}
-            onPress={() => hostRef.current?.newRound()}
+            label={t('startBtn')}
+            onPress={() => hostRef.current?.startGame()}
+            disabled={!snap?.canStart}
             style={{ flex: 1 }}
           />
         </View>
+      ) : (
+        <>
+          {snap?.phase === 'playing' ? (
+            <Btn
+              label={t('nextNight')}
+              onPress={() => hostRef.current?.nextNight()}
+              style={{ marginBottom: 8 }}
+            />
+          ) : null}
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
+            <Btn
+              label={t('undo')}
+              variant="soft"
+              onPress={() => hostRef.current?.undo()}
+              disabled={!snap || snap.log.length === 0}
+              style={{ flex: 1 }}
+            />
+            <Btn
+              label={t('newGame')}
+              variant={snap?.phase === 'over' ? 'primary' : 'soft'}
+              onPress={() => hostRef.current?.newRound()}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </>
       )}
     </View>
   );
@@ -292,6 +443,27 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '800',
     letterSpacing: 0.5,
+  },
+  seg: {
+    height: 44,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.stroke,
+    backgroundColor: colors.glass,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segOn: {
+    borderColor: 'rgba(167,139,250,0.7)',
+    backgroundColor: 'rgba(167,139,250,0.16)',
+  },
+  segText: {
+    color: colors.muted,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  segTextOn: {
+    color: colors.text,
   },
   row: {
     flexDirection: 'row',

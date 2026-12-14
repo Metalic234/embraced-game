@@ -154,6 +154,7 @@ const STRINGS = {
   // Table
   tableKicker: { en: 'THE TABLE', fa: 'میز بازی' },
   nightTitle: { en: 'Night {n}', fa: 'شب {n}' },
+  dayTitle: { en: 'Day {n}', fa: 'روز {n}' },
   stillIn: { en: '{n} still in', fa: '{n} نفر در بازی' },
   gameOverSub: { en: 'The game is over.', fa: 'بازی تمام شد.' },
   voteHint: {
@@ -329,6 +330,24 @@ const STRINGS = {
   },
   mafiaDevViewSub: { en: 'PLAYER PHONE', fa: 'گوشی بازیکن' },
   mafiaDevBack: { en: 'Back to host', fa: 'بازگشت به میزبان' },
+  mafiaDevHostHint: {
+    en: 'You are the host. Switch night and day, take players out, and open any player for the full detail.',
+    fa: 'تو میزبان هستی. شب و روز را عوض کن، بازیکن‌ها را بیرون کن و برای جزئیات کامل روی هر بازیکن بزن.',
+  },
+  hostNight: { en: 'Night', fa: 'شب' },
+  hostDay: { en: 'Day', fa: 'روز' },
+  nextNight: { en: 'Next night', fa: 'شب بعد' },
+  addTestPlayer: { en: 'Add test player', fa: 'افزودن بازیکن آزمایشی' },
+  mafiaDevPlayer: { en: 'PLAYER DETAIL', fa: 'جزئیات بازیکن' },
+  abilityLabel: { en: 'ABILITY', fa: 'توانایی' },
+  healthLabel: { en: 'HEALTH', fa: 'جان' },
+  statusLabel: { en: 'STATUS', fa: 'وضعیت' },
+  inGameTag: { en: 'In the game', fa: 'در بازی' },
+  knockOut: { en: 'Take out', fa: 'بیرون کن' },
+  removePlayer: { en: 'Remove player', fa: 'حذف بازیکن' },
+  seePhone: { en: 'See their phone', fa: 'دیدن گوشی او' },
+  noRoleYet: { en: 'No role yet', fa: 'هنوز نقشی ندارد' },
+  teammatesLabel: { en: 'TEAMMATES', fa: 'هم‌تیمی‌ها' },
 } as const;
 
 export type Key = keyof typeof STRINGS;

@@ -1,5 +1,5 @@
 import * as Network from 'expo-network';
-import { newId, roleHealth, rolePlan, shuffle, winnerOf, type RoleId } from '../data';
+import { MAX_PLAYERS, newId, roleHealth, rolePlan, shuffle, winnerOf, type RoleId } from '../data';
 import {
   APP_ID,
   TCP_PORT,
@@ -10,6 +10,7 @@ import {
   type ClientMsg,
   type LogEntry,
   type Phase,
+  type TimeOfDay,
   type View,
   type ViewPlayer,
   type Winner,
@@ -40,6 +41,7 @@ export type HostPlayer = {
 
 export type HostSnapshot = {
   phase: Phase;
+  time: TimeOfDay;
   night: number;
   winner: Winner;
   ip: string;
@@ -54,6 +56,7 @@ export type HostSnapshot = {
 export class LanHost {
   game: string;
   phase: Phase = 'lobby';
+  time: TimeOfDay = 'night';
   night = 1;
   winner: Winner = null;
   log: LogEntry[] = [];
@@ -84,6 +87,7 @@ export class LanHost {
     const allReady = players.length > 0 && players.every((p) => p.ready);
     return {
       phase: this.phase,
+      time: this.time,
       night: this.night,
       winner: this.winner,
       ip: this.ip,
@@ -227,6 +231,7 @@ export class LanHost {
       app: APP_ID,
       phase: this.phase,
       game: this.game,
+      time: this.time,
       you: { id: peer.id, name: peer.name, role: peer.role, alive: peer.alive, health: peer.health },
       players,
       mates,
@@ -250,7 +255,7 @@ export class LanHost {
 
   // Developer mode: put test players in the lobby, so one phone can run a full game.
   addBot(name: string) {
-    if (this.phase !== 'lobby') return null;
+    if (this.phase !== 'lobby' || this.peers.size >= MAX_PLAYERS) return null;
     const peer: Peer = {
       id: newId('bot'),
       name,
@@ -302,17 +307,56 @@ export class LanHost {
     // Die Hard has 2 health. The first hit only takes one health.
     if (peer.health > 1) {
       peer.health -= 1;
+      this.time = 'day';
       this.broadcast();
       return;
     }
     peer.alive = false;
     this.log = [...this.log, { night: this.night, name: peer.name, role: peer.role }];
+    // The hit happened at night, so the table moves to day. The host starts
+    // the next night by hand.
+    this.time = 'day';
     const alive = [...this.peers.values()]
       .filter((p) => p.name && p.alive && p.role)
       .map((p) => ({ role: p.role as RoleId }));
     this.winner = winnerOf(alive);
     if (this.winner) this.phase = 'over';
-    else this.night += 1;
+    this.broadcast();
+  }
+
+  // Host control: show day or night on every phone.
+  setTime(time: TimeOfDay) {
+    if (this.phase !== 'playing' || this.time === time) return;
+    this.time = time;
+    this.broadcast();
+  }
+
+  // Host control: close the day and start the next night.
+  nextNight() {
+    if (this.phase !== 'playing') return;
+    this.night += 1;
+    this.time = 'night';
+    this.broadcast();
+  }
+
+  // Host control: drop a player from the table. Their phone leaves the game.
+  removePlayer(id: string) {
+    const peer = this.peers.get(id);
+    if (!peer) return;
+    try {
+      peer.socket?.destroy?.();
+    } catch {}
+    this.peers.delete(id);
+    if (this.phase === 'playing') {
+      const alive = [...this.peers.values()]
+        .filter((p) => p.name && p.alive && p.role)
+        .map((p) => ({ role: p.role as RoleId }));
+      const winner = winnerOf(alive);
+      if (winner) {
+        this.winner = winner;
+        this.phase = 'over';
+      }
+    }
     this.broadcast();
   }
 
@@ -327,7 +371,7 @@ export class LanHost {
     }
     this.winner = null;
     this.phase = 'playing';
-    this.night = this.log.length + 1;
+    this.time = 'day';
     this.broadcast();
   }
 
@@ -340,6 +384,7 @@ export class LanHost {
       peer.health = 1;
     }
     this.phase = 'lobby';
+    this.time = 'night';
     this.night = 1;
     this.log = [];
     this.winner = null;

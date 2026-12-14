@@ -6,6 +6,8 @@ export const APP_ID = 'embraced-lan-v1';
 
 export type Phase = 'lobby' | 'playing' | 'over';
 export type Winner = 'villagers' | 'mafia' | null;
+// The host moves the table between night and day.
+export type TimeOfDay = 'night' | 'day';
 
 export type ViewPlayer = {
   id: string;
@@ -26,6 +28,7 @@ export type View = {
   you: { id: string; name: string; role: RoleId | null; alive: boolean; health?: number } | null;
   players: ViewPlayer[];
   mates: string[];
+  time: TimeOfDay;
   night: number;
   winner: Winner;
   log: LogEntry[];
